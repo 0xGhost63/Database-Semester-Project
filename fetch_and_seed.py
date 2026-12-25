@@ -37,8 +37,8 @@ TABLE_ORDER = [
     "academic_batches",
     "exam_types",
     "papers",
-    "paper_files",
     "users",
+    "bookmarks",
     "download_logs",
 ]
 
@@ -49,8 +49,8 @@ IDENTITY_TABLES = {
     "instructors",
     "academic_batches",
     "exam_types",
-    "paper_files",
     "users",
+    "bookmarks",
     "download_logs",
 }
 
@@ -162,7 +162,7 @@ CREATE TABLE dbo.exam_types (
 );
 GO
 
--- 7. dbo.papers (11 columns, non-IDENTITY PK, FKs -> courses, instructors, campuses, academic_batches, exam_types)
+-- 7. dbo.papers (14 columns, non-IDENTITY PK, FKs -> courses, instructors, campuses, academic_batches, exam_types)
 IF OBJECT_ID(N'dbo.papers', N'U') IS NULL
 CREATE TABLE dbo.papers (
     paper_id            INT           NOT NULL CONSTRAINT PK_papers PRIMARY KEY,
@@ -175,44 +175,39 @@ CREATE TABLE dbo.papers (
     paper_title         NVARCHAR(240) NOT NULL,
     uploaded_at         DATETIME2(0)  NOT NULL,
     availability_status NVARCHAR(20)  NOT NULL CONSTRAINT DF_papers_status DEFAULT N'Available' CONSTRAINT CK_papers_status CHECK (availability_status IN (N'Available', N'Archived', N'Pending Review')),
-    source_system       NVARCHAR(40)  NOT NULL CONSTRAINT DF_papers_source DEFAULT N'CUI Archive Cache'
+    source_system       NVARCHAR(40)  NOT NULL CONSTRAINT DF_papers_source DEFAULT N'CUI Archive Cache',
+    file_name           NVARCHAR(260) NULL,
+    view_url            NVARCHAR(300) NULL,
+    download_url        NVARCHAR(300) NULL
 );
 GO
 
--- 8. dbo.paper_files (14 columns, IDENTITY PK, UNIQUE FK -> papers)
-IF OBJECT_ID(N'dbo.paper_files', N'U') IS NULL
-CREATE TABLE dbo.paper_files (
-    file_id             INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_paper_files PRIMARY KEY,
-    paper_id            INT               NOT NULL CONSTRAINT UQ_paper_files_paper UNIQUE CONSTRAINT FK_paper_files_paper FOREIGN KEY REFERENCES dbo.papers(paper_id),
-    file_name           NVARCHAR(260)     NOT NULL,
-    storage_path        NVARCHAR(400)     NOT NULL,
-    view_url            NVARCHAR(300)     NULL,
-    download_url        NVARCHAR(300)     NULL,
-    gdrive_file_id      NVARCHAR(128)     NULL,
-    gdrive_view_url     NVARCHAR(300)     NULL,
-    gdrive_download_url NVARCHAR(300)     NULL,
-    mime_type           NVARCHAR(60)      NOT NULL CONSTRAINT DF_paper_files_mime DEFAULT N'application/pdf',
-    file_size_bytes     BIGINT            NULL CONSTRAINT CK_paper_files_size CHECK (file_size_bytes IS NULL OR file_size_bytes >= 0),
-    checksum_sha256     CHAR(64)          NULL,
-    watermark_stripped  BIT               NOT NULL CONSTRAINT DF_paper_files_wm DEFAULT 1,
-    cached_at           DATETIME2(0)      NULL
-);
+-- Idempotent upgrade guards for existing dbo.papers tables (copies file data from legacy dbo.paper_files without dropping)
+IF COL_LENGTH(N'dbo.papers', N'file_name') IS NULL
+    ALTER TABLE dbo.papers ADD file_name NVARCHAR(260) NULL;
+IF COL_LENGTH(N'dbo.papers', N'view_url') IS NULL
+    ALTER TABLE dbo.papers ADD view_url NVARCHAR(300) NULL;
+IF COL_LENGTH(N'dbo.papers', N'download_url') IS NULL
+    ALTER TABLE dbo.papers ADD download_url NVARCHAR(300) NULL;
 GO
 
--- Idempotent upgrade guards for existing dbo.paper_files tables (no DROP/TRUNCATE)
-IF COL_LENGTH(N'dbo.paper_files', N'view_url') IS NULL
-    ALTER TABLE dbo.paper_files ADD view_url NVARCHAR(300) NULL;
-IF COL_LENGTH(N'dbo.paper_files', N'download_url') IS NULL
-    ALTER TABLE dbo.paper_files ADD download_url NVARCHAR(300) NULL;
-IF COL_LENGTH(N'dbo.paper_files', N'gdrive_file_id') IS NULL
-    ALTER TABLE dbo.paper_files ADD gdrive_file_id NVARCHAR(128) NULL;
-IF COL_LENGTH(N'dbo.paper_files', N'gdrive_view_url') IS NULL
-    ALTER TABLE dbo.paper_files ADD gdrive_view_url NVARCHAR(300) NULL;
-IF COL_LENGTH(N'dbo.paper_files', N'gdrive_download_url') IS NULL
-    ALTER TABLE dbo.paper_files ADD gdrive_download_url NVARCHAR(300) NULL;
+IF OBJECT_ID(N'dbo.paper_files', N'U') IS NOT NULL
+BEGIN
+    UPDATE p
+    SET
+        p.file_name    = COALESCE(p.file_name, pf.file_name),
+        p.view_url     = COALESCE(p.view_url, pf.view_url),
+        p.download_url = COALESCE(p.download_url, pf.download_url)
+    FROM dbo.papers AS p
+    INNER JOIN dbo.paper_files AS pf
+        ON pf.paper_id = p.paper_id
+    WHERE p.file_name IS NULL
+       OR p.view_url IS NULL
+       OR p.download_url IS NULL;
+END
 GO
 
--- 9. dbo.users (8 columns, IDENTITY PK, FK -> campuses)
+-- 8. dbo.users (8 columns, IDENTITY PK, FK -> campuses)
 IF OBJECT_ID(N'dbo.users', N'U') IS NULL
 CREATE TABLE dbo.users (
     user_id    INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_users PRIMARY KEY,
@@ -223,6 +218,20 @@ CREATE TABLE dbo.users (
     campus_id  INT               NULL CONSTRAINT FK_users_campus FOREIGN KEY REFERENCES dbo.campuses(campus_id),
     is_active  BIT               NOT NULL CONSTRAINT DF_users_active DEFAULT 1,
     created_at DATETIME2(0)      NOT NULL CONSTRAINT DF_users_created DEFAULT SYSUTCDATETIME()
+);
+GO
+
+-- 9. dbo.bookmarks (6 columns, IDENTITY PK, FKs -> users, papers, UNIQUE (user_id, paper_id))
+-- Created after both dbo.users and dbo.papers so foreign keys resolve cleanly.
+IF OBJECT_ID(N'dbo.bookmarks', N'U') IS NULL
+CREATE TABLE dbo.bookmarks (
+    bookmark_id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_bookmarks PRIMARY KEY,
+    user_id     INT               NOT NULL CONSTRAINT FK_bookmarks_user FOREIGN KEY REFERENCES dbo.users(user_id),
+    paper_id    INT               NOT NULL CONSTRAINT FK_bookmarks_paper FOREIGN KEY REFERENCES dbo.papers(paper_id),
+    priority    NVARCHAR(10)      NOT NULL CONSTRAINT DF_bookmarks_priority DEFAULT N'Medium' CONSTRAINT CK_bookmarks_priority CHECK (priority IN (N'Low', N'Medium', N'High')),
+    note        NVARCHAR(300)     NULL,
+    created_at  DATETIME2(0)      NOT NULL CONSTRAINT DF_bookmarks_created DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT UQ_bookmarks_user_paper UNIQUE (user_id, paper_id)
 );
 GO
 
@@ -253,38 +262,77 @@ def sql_literal(val: Any) -> str:
     return f"N'{text}'"
 
 
-PAPER_FILES_COLS = [
-    "file_id",
+PAPERS_COLS = [
     "paper_id",
+    "course_id",
+    "instructor_id",
+    "campus_id",
+    "batch_id",
+    "exam_type_id",
+    "variant",
+    "paper_title",
+    "uploaded_at",
+    "availability_status",
+    "source_system",
     "file_name",
-    "storage_path",
     "view_url",
     "download_url",
-    "gdrive_file_id",
-    "gdrive_view_url",
-    "gdrive_download_url",
-    "mime_type",
-    "file_size_bytes",
-    "checksum_sha256",
-    "watermark_stripped",
-    "cached_at",
+]
+
+BOOKMARKS_COLS = [
+    "bookmark_id",
+    "user_id",
+    "paper_id",
+    "priority",
+    "note",
+    "created_at",
+]
+
+SAMPLE_BOOKMARKS = [
+    {"bookmark_id": 1, "user_id": 1, "paper_id": 2, "priority": "High", "note": "Sample: Key Database Systems midterm for lab prep", "created_at": "2026-03-01 09:15:00"},
+    {"bookmark_id": 2, "user_id": 1, "paper_id": 14, "priority": "Medium", "note": "Sample: Practice dynamic programming questions", "created_at": "2026-03-02 14:30:00"},
+    {"bookmark_id": 3, "user_id": 2, "paper_id": 7, "priority": "High", "note": "Sample: Review HTML/JS and REST API section", "created_at": "2026-03-03 11:05:00"},
+    {"bookmark_id": 4, "user_id": 3, "paper_id": 1, "priority": "Medium", "note": "Sample: Good EDA and regression examples", "created_at": "2026-03-04 16:45:00"},
+    {"bookmark_id": 5, "user_id": 4, "paper_id": 5, "priority": "High", "note": "Sample: Must revise subnetting and TCP before final", "created_at": "2026-03-05 10:20:00"},
+    {"bookmark_id": 6, "user_id": 4, "paper_id": 10, "priority": "Low", "note": "Sample: Compare Variant 02 against Variant 01", "created_at": "2026-03-06 18:10:00"},
+    {"bookmark_id": 7, "user_id": 5, "paper_id": 4, "priority": "Medium", "note": "Sample: Helpful probability distribution problems", "created_at": "2026-03-07 13:00:00"},
+    {"bookmark_id": 8, "user_id": 6, "paper_id": 12, "priority": "Low", "note": "Sample: Optional extra practice for root finding", "created_at": "2026-03-08 08:40:00"},
 ]
 
 
-def ensure_paper_file_urls(schema: Dict[str, Any], dataset: Dict[str, Any], api_base: str) -> None:
-    """Ensure paper_files carries all 14 columns in canonical order (proxy + Google Drive links)."""
+def transform_to_bookmarks_schema(schema: Dict[str, Any], dataset: Dict[str, Any], api_base: str) -> None:
+    """Move file_name, view_url, download_url into papers and replace paper_files with bookmarks."""
     base = api_base.rstrip("/")
-    pf_meta = schema["tables"]["paper_files"]
-    pf_meta["columns"] = list(PAPER_FILES_COLS)
-    pf_meta["column_count"] = len(PAPER_FILES_COLS)
-    for row in dataset["tables"]["paper_files"]:
+    tables = dataset["tables"]
+
+    # Map legacy paper_files metadata by paper_id (if still present in source data)
+    legacy_pf = {r["paper_id"]: r for r in tables.pop("paper_files", [])}
+    for row in tables.get("papers", []):
         pid = row["paper_id"]
-        # Always enforce live proxy URLs pointing to the configured api_base
+        pf = legacy_pf.get(pid, {})
+        row["file_name"] = row.get("file_name") or pf.get("file_name")
         row["view_url"] = f"{base}/api/view/{pid}"
         row["download_url"] = f"{base}/api/download-paper/{pid}"
-        row.setdefault("gdrive_file_id", None)
-        row.setdefault("gdrive_view_url", None)
-        row.setdefault("gdrive_download_url", None)
+
+    # Seed sample bookmarks if missing
+    if "bookmarks" not in tables or not tables["bookmarks"]:
+        tables["bookmarks"] = [dict(r) for r in SAMPLE_BOOKMARKS]
+
+    # Update schema metadata
+    schema["table_order"] = list(TABLE_ORDER)
+    schema["table_count"] = len(TABLE_ORDER)
+    schema["tables"].pop("paper_files", None)
+    schema["tables"]["papers"]["columns"] = list(PAPERS_COLS)
+    schema["tables"]["papers"]["column_count"] = len(PAPERS_COLS)
+    schema["tables"]["papers"]["row_count"] = len(tables.get("papers", []))
+    schema["tables"]["bookmarks"] = {
+        "primary_key": "bookmark_id",
+        "identity": True,
+        "provenance": "sample",
+        "column_count": len(BOOKMARKS_COLS),
+        "columns": list(BOOKMARKS_COLS),
+        "row_count": len(tables["bookmarks"]),
+    }
 
 
 def fetch_from_api(api_base: str) -> tuple[Dict[str, Any], Dict[str, Any]]:
@@ -300,7 +348,7 @@ def fetch_from_api(api_base: str) -> tuple[Dict[str, Any], Dict[str, Any]]:
     data_resp.raise_for_status()
     dataset = data_resp.json()
 
-    ensure_paper_file_urls(schema, dataset, api_base)
+    transform_to_bookmarks_schema(schema, dataset, api_base)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     (DATA_DIR / "schema.json").write_text(json.dumps(schema, indent=2), encoding="utf-8")
     (DATA_DIR / "all_tables.json").write_text(json.dumps(dataset), encoding="utf-8")
@@ -310,7 +358,7 @@ def fetch_from_api(api_base: str) -> tuple[Dict[str, Any], Dict[str, Any]]:
 def load_from_cache(api_base: str = API_BASE) -> tuple[Dict[str, Any], Dict[str, Any]]:
     schema = json.loads((DATA_DIR / "schema.json").read_text(encoding="utf-8"))
     dataset = json.loads((DATA_DIR / "all_tables.json").read_text(encoding="utf-8"))
-    ensure_paper_file_urls(schema, dataset, api_base)
+    transform_to_bookmarks_schema(schema, dataset, api_base)
     return schema, dataset
 
 
@@ -334,8 +382,9 @@ def validate_dataset(schema: Dict[str, Any], dataset: Dict[str, Any]) -> None:
         ("papers", "campus_id", "campuses", "campus_id"),
         ("papers", "batch_id", "academic_batches", "batch_id"),
         ("papers", "exam_type_id", "exam_types", "exam_type_id"),
-        ("paper_files", "paper_id", "papers", "paper_id"),
         ("users", "campus_id", "campuses", "campus_id"),
+        ("bookmarks", "user_id", "users", "user_id"),
+        ("bookmarks", "paper_id", "papers", "paper_id"),
         ("download_logs", "paper_id", "papers", "paper_id"),
         ("download_logs", "user_id", "users", "user_id"),
     ]
@@ -407,18 +456,16 @@ def build_seed_sql(schema: Dict[str, Any], dataset: Dict[str, Any]) -> str:
         lines.append("GO")
         lines.append("")
 
-    # Also emit safe UPDATE statements for existing paper_files rows matched by paper_id
-    pf_rows = tables.get("paper_files", [])
-    if pf_rows:
-        lines.append("-- Sync link columns on existing dbo.paper_files rows (matched by paper_id)")
-        for r in pf_rows:
+    # Also emit safe UPDATE statements to sync file metadata on existing dbo.papers rows
+    paper_rows = tables.get("papers", [])
+    if paper_rows:
+        lines.append("-- Sync file columns on existing dbo.papers rows (matched by paper_id)")
+        for r in paper_rows:
             lines.append(
-                "UPDATE dbo.[paper_files] SET "
+                "UPDATE dbo.[papers] SET "
+                f"[file_name] = {sql_literal(r.get('file_name'))}, "
                 f"[view_url] = {sql_literal(r.get('view_url'))}, "
-                f"[download_url] = {sql_literal(r.get('download_url'))}, "
-                f"[gdrive_file_id] = {sql_literal(r.get('gdrive_file_id'))}, "
-                f"[gdrive_view_url] = {sql_literal(r.get('gdrive_view_url'))}, "
-                f"[gdrive_download_url] = {sql_literal(r.get('gdrive_download_url'))} "
+                f"[download_url] = {sql_literal(r.get('download_url'))} "
                 f"WHERE [paper_id] = {sql_literal(r['paper_id'])};"
             )
         lines.append("GO")

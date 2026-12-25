@@ -11,6 +11,7 @@ from __future__ import annotations
 import copy
 import json
 from collections import Counter, defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -34,8 +35,8 @@ def _build_pdf_urls(paper_id: Any) -> Tuple[Optional[str], Optional[str]]:
 
 
 def _attach_live_pdf_links(rows: List[Dict[str, Any]], table_name: str) -> List[Dict[str, Any]]:
-    """Always use live proxy view_url/download_url via VAULT_API_URL (never link gdrive_*)."""
-    if table_name not in ("paper_files", "papers", "vw_paper_catalog"):
+    """Always use live proxy view_url/download_url via VAULT_API_URL."""
+    if table_name not in ("papers", "vw_paper_catalog"):
         return rows
     out = []
     for row in rows:
@@ -47,10 +48,6 @@ def _attach_live_pdf_links(rows: List[Dict[str, Any]], table_name: str) -> List[
         r = dict(row)
         r["view_url"] = view_url
         r["download_url"] = dl_url
-        if table_name == "paper_files":
-            r.setdefault("gdrive_file_id", None)
-            r.setdefault("gdrive_view_url", None)
-            r.setdefault("gdrive_download_url", None)
         out.append(r)
     return out
 
@@ -147,8 +144,38 @@ def _enrich_papers_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return enriched
 
 
+def _enrich_bookmarks_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Attach username and paper_title display fields to bookmarks rows."""
+    if not rows:
+        return rows
+    users = {r["user_id"]: r for r in _get_lookup_rows("users")}
+    papers = {r["paper_id"]: r for r in _get_lookup_rows("papers")}
+
+    enriched: List[Dict[str, Any]] = []
+    for row in rows:
+        r = dict(row)
+        u = users.get(r.get("user_id"))
+        r["username"] = u.get("username") if u else None
+        p = papers.get(r.get("paper_id"))
+        r["paper_title"] = p.get("paper_title") if p else None
+        enriched.append(r)
+    return enriched
+
+
 def get_form_options(cfg: Dict[str, Any]) -> Dict[str, List[Tuple[Any, str]]]:
     """Return dropdown options for foreign-key and enum fields in Add/Edit forms."""
+    if cfg["table"] == "bookmarks":
+        users = sorted(_get_lookup_rows("users"), key=lambda x: (x.get("username") or "").lower())
+        papers = sorted(_get_lookup_rows("papers"), key=lambda x: (x.get("paper_title") or "").lower())
+        return {
+            "user_id": [(u["user_id"], f"{u['username']} ({u.get('full_name') or ''})".strip()) for u in users],
+            "paper_id": [(p["paper_id"], p["paper_title"]) for p in papers],
+            "priority": [
+                ("Low", "Low"),
+                ("Medium", "Medium"),
+                ("High", "High"),
+            ],
+        }
     if cfg["table"] != "papers":
         return {}
     courses = sorted(_get_lookup_rows("courses"), key=lambda x: (x.get("course_code") or ""))
@@ -183,14 +210,18 @@ def get_all_columns(cfg: Dict[str, Any]) -> List[Dict[str, str]]:
             {"key": "variant", "label": "Variant"},
             {"key": "uploaded_at", "label": "Uploaded At"},
             {"key": "availability_status", "label": "Availability Status"},
-        ]
-    elif table_name == "paper_files":
-        cols = [
-            {"key": "paper_id", "label": "Paper ID"},
             {"key": "file_name", "label": "File Name"},
-            {"key": "file_size_bytes", "label": "File Size", "format": "file_size"},
             {"key": "view_url", "label": "View PDF"},
             {"key": "download_url", "label": "Download PDF"},
+        ]
+    elif table_name == "bookmarks":
+        cols = [
+            {"key": "bookmark_id", "label": "bookmark_id"},
+            {"key": "username", "label": "User"},
+            {"key": "paper_title", "label": "Paper"},
+            {"key": "priority", "label": "Priority"},
+            {"key": "note", "label": "Note"},
+            {"key": "created_at", "label": "Created At"},
         ]
     else:
         cols = [{"key": cfg["pk"], "label": cfg["pk"]}]
@@ -217,11 +248,13 @@ def fetch_table_rows(
         if ok:
             if table_name == "papers":
                 rows = _enrich_papers_rows(rows)
+            elif table_name == "bookmarks":
+                rows = _enrich_bookmarks_rows(rows)
             if search:
                 q = search.lower()
                 rows = [r for r in rows if any(q in str(v).lower() for v in r.values() if v is not None)]
             total = len(rows)
-            if rows and table_name not in ("papers", "paper_files"):
+            if rows and table_name not in ("papers", "bookmarks"):
                 col_defs = [{"key": k, "label": k} for k in rows[0].keys()]
             page_rows = _attach_live_pdf_links(rows[offset : offset + per_page], table_name)
             return page_rows, total, col_defs
@@ -230,6 +263,8 @@ def fetch_table_rows(
     rows = cache.get(table_name, [])
     if table_name == "papers":
         rows = _enrich_papers_rows(rows)
+    elif table_name == "bookmarks":
+        rows = _enrich_bookmarks_rows(rows)
     if search:
         q = search.lower()
         rows = [r for r in rows if any(q in str(v).lower() for v in r.values() if v is not None)]
@@ -255,10 +290,10 @@ def fetch_record(cfg: Dict[str, Any], record_id: int) -> Optional[Dict[str, Any]
 def _resolve_insert_value(table_name: str, col: Dict[str, Any], data: Dict[str, Any]) -> Any:
     """Resolve a column value for INSERT, supplying safe defaults for hidden technical fields."""
     name = col["name"]
-    if name in data:
+    if name in data and data[name] is not None:
         return data[name]
-    if table_name == "paper_files" and name == "storage_path":
-        return f"Past_Papers/{data.get('file_name') or 'unnamed.pdf'}"
+    if table_name == "bookmarks" and name == "created_at":
+        return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     return col.get("default")
 
 
@@ -279,6 +314,10 @@ def insert_record(cfg: Dict[str, Any], data: Dict[str, Any]) -> Tuple[bool, str]
 
     cache = _load_cache()
     rows = cache.setdefault(table_name, [])
+    if table_name == "bookmarks":
+        uid, pid = data.get("user_id"), data.get("paper_id")
+        if any(r.get("user_id") == uid and r.get("paper_id") == pid for r in rows):
+            return False, "This user has already bookmarked that paper (unique constraint UQ_bookmarks_user_paper)."
     next_id = max((int(r.get(pk_col) or 0) for r in rows), default=0) + 1
     new_row = {pk_col: next_id}
     for c in cfg["columns"]:
@@ -299,7 +338,12 @@ def update_record(cfg: Dict[str, Any], record_id: int, data: Dict[str, Any]) -> 
         return execute_statement(f"UPDATE dbo.[{table_name}] SET {set_clause} WHERE [{pk_col}] = ?", tuple(vals))
 
     cache = _load_cache()
-    for row in cache.get(table_name, []):
+    rows = cache.get(table_name, [])
+    if table_name == "bookmarks":
+        uid, pid = data.get("user_id"), data.get("paper_id")
+        if any(r.get(pk_col) != record_id and r.get("user_id") == uid and r.get("paper_id") == pid for r in rows):
+            return False, "This user has already bookmarked that paper (unique constraint UQ_bookmarks_user_paper)."
+    for row in rows:
         if row.get(pk_col) == record_id:
             for c in editable_cols:
                 row[c] = data.get(c)
@@ -471,7 +515,6 @@ def _compute_cache_views() -> Dict[str, List[Dict[str, Any]]]:
     instructors = {r["instructor_id"]: r for r in t.get("instructors", [])}
     batches = {r["batch_id"]: r for r in t.get("academic_batches", [])}
     exam_types = {r["exam_type_id"]: r for r in t.get("exam_types", [])}
-    files_by_paper = {r["paper_id"]: r for r in t.get("paper_files", [])}
     papers = t.get("papers", [])
     logs = t.get("download_logs", [])
 
@@ -484,7 +527,6 @@ def _compute_cache_views() -> Dict[str, List[Dict[str, Any]]]:
         ca = campuses.get(p["campus_id"], {})
         ab = batches.get(p["batch_id"], {})
         et = exam_types[p["exam_type_id"]]
-        pf = files_by_paper.get(p["paper_id"], {})
         view_url, dl_url = _build_pdf_urls(p["paper_id"])
         v_catalog.append({
             "paper_id": p["paper_id"],
@@ -497,12 +539,9 @@ def _compute_cache_views() -> Dict[str, List[Dict[str, Any]]]:
             "exam_label": et["display_label"],
             "variant": p["variant"],
             "availability_status": p["availability_status"],
-            "file_name": pf.get("file_name"),
+            "file_name": p.get("file_name"),
             "view_url": view_url,
             "download_url": dl_url,
-            "gdrive_file_id": pf.get("gdrive_file_id"),
-            "gdrive_view_url": pf.get("gdrive_view_url"),
-            "gdrive_download_url": pf.get("gdrive_download_url"),
         })
 
     # 2. vw_campus_department_summary

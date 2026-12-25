@@ -15,8 +15,9 @@ Live Demo: [0xghost63-db-project.vercel.app](https://0xghost63-db-project.vercel
 
 ## Features
 
-- 10 normalized T-SQL tables (8 to 14 columns each) with named `PK_`, `FK_`, `UQ_`, `CK_`, and `DF_` constraints
-- 1,184 real past papers linked across courses, instructors, campuses, batches, exam types, and file metadata
+- 10 normalized T-SQL tables (6 to 14 columns each) with named `PK_`, `FK_`, `UQ_`, `CK_`, and `DF_` constraints
+- 1,184 real past papers linked across courses, instructors, campuses, batches, and exam types (with `file_name`, `view_url`, and `download_url` stored directly on `dbo.papers`)
+- Sample `bookmarks` table linking users to papers with priority (`Low`, `Medium`, `High`), optional note, timestamp, and unique `(user_id, paper_id)` constraint
 - All 5 native T-SQL join types (5 queries total): `INNER JOIN`, `LEFT JOIN`, `RIGHT JOIN`, `SELF JOIN`, and `FULL OUTER JOIN`
 - 4 analytical views, 5 indexes (covering, composite, filtered, filtered unique), and DCL roles with `GRANT`, `REVOKE`, and `DENY`
 - Safe DDL/DML showcase: all `DROP` and `TRUNCATE` statements are strictly commented out in `sql/07_drop_DO_NOT_EXECUTE.sql`
@@ -48,6 +49,7 @@ Live Demo: [0xghost63-db-project.vercel.app](https://0xghost63-db-project.vercel
 │   ├── 05_indexes_views_dcl.sql           # 5 indexes, 4 views, logins, roles, DCL
 │   ├── 06_verify_counts.sql               # Row count and join sentinel checks
 │   ├── 07_drop_DO_NOT_EXECUTE.sql         # Commented-out DROP/TRUNCATE examples only
+│   ├── migrate_paper_files_to_bookmarks.sql # Safe migration for existing paper_files DBs
 │   └── full_project_runnable.sql          # Combined 01 to 06 runnable script
 ├── config.py                              # Environment-driven configuration
 ├── fetch_and_seed.py                      # API fetcher, FK validator, and SQL generator
@@ -74,7 +76,8 @@ erDiagram
     instructors ||--o{ papers : "instructor_id"
     academic_batches ||--o{ papers : "batch_id"
     exam_types ||--o{ papers : "exam_type_id"
-    papers ||--|| paper_files : "paper_id"
+    papers ||--o{ bookmarks : "paper_id"
+    users ||--o{ bookmarks : "user_id"
     papers ||--o{ download_logs : "paper_id"
     users ||--o{ download_logs : "user_id"
 ```
@@ -84,7 +87,7 @@ erDiagram
 | Req | Requirement | Deliverable |
 | --- | --- | --- |
 | 1 | Create database and use `USE` | Every operational script starts with `USE [CUI_ExamStash_DB]; GO`. |
-| 2 | 10 tables with >= 6 attributes | All 10 tables have 8 to 14 columns with named constraints. |
+| 2 | 10 tables with >= 6 attributes | All 10 tables have 6 to 14 columns with named constraints. |
 | 3 | Seed data into all 10 tables | `sql/02_seed_data.sql` and `fetch_and_seed.py` populate every table. |
 | 4 | `ADD`, `DROP` (unexecuted), `VIEW`, `UPDATE` | `sql/03_ddl_dml_operations.sql` plus commented `sql/07_drop_DO_NOT_EXECUTE.sql`. |
 | 5 | All 5 SQL joins | `sql/04_joins.sql` includes 5 native T-SQL join queries. |
@@ -98,6 +101,8 @@ erDiagram
 ### 1. Run SQL Scripts (SSMS, Azure Data Studio, or VS Code)
 
 Execute scripts in order from `sql/01_create_database_and_tables.sql` through `sql/06_verify_counts.sql`, or run `sql/full_project_runnable.sql` once. Never execute `sql/07_drop_DO_NOT_EXECUTE.sql`.
+
+If you are upgrading an **existing database** that still has `dbo.paper_files`, run `sql/migrate_paper_files_to_bookmarks.sql` first. It copies `file_name`, `view_url`, and `download_url` into `dbo.papers`, verifies that every row moved, creates and seeds `dbo.bookmarks`, updates `vw_paper_catalog`, indexes, and permissions, and only then drops `dbo.paper_files`.
 
 ### 2. Run the Dashboard Locally
 

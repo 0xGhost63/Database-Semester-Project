@@ -10,8 +10,8 @@
     "academic_batches",
     "exam_types",
     "papers",
-    "paper_files",
     "users",
+    "bookmarks",
     "download_logs"
   ],
   "tables": {
@@ -122,7 +122,7 @@
       "primary_key": "paper_id",
       "identity": false,
       "provenance": "real",
-      "column_count": 11,
+      "column_count": 14,
       "columns": [
         "paper_id",
         "course_id",
@@ -134,30 +134,10 @@
         "paper_title",
         "uploaded_at",
         "availability_status",
-        "source_system"
-      ],
-      "row_count": 1184
-    },
-    "paper_files": {
-      "primary_key": "file_id",
-      "identity": true,
-      "provenance": "derived+live_cache",
-      "column_count": 14,
-      "columns": [
-        "file_id",
-        "paper_id",
+        "source_system",
         "file_name",
-        "storage_path",
         "view_url",
-        "download_url",
-        "gdrive_file_id",
-        "gdrive_view_url",
-        "gdrive_download_url",
-        "mime_type",
-        "file_size_bytes",
-        "checksum_sha256",
-        "watermark_stripped",
-        "cached_at"
+        "download_url"
       ],
       "row_count": 1184
     },
@@ -194,6 +174,21 @@
         "logged_at"
       ],
       "row_count": 80
+    },
+    "bookmarks": {
+      "primary_key": "bookmark_id",
+      "identity": true,
+      "provenance": "sample",
+      "column_count": 6,
+      "columns": [
+        "bookmark_id",
+        "user_id",
+        "paper_id",
+        "priority",
+        "note",
+        "created_at"
+      ],
+      "row_count": 8
     }
   }
 }

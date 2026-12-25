@@ -101,7 +101,7 @@ CREATE TABLE dbo.exam_types (
 );
 GO
 
--- 7. dbo.papers (11 columns, non-IDENTITY PK, FKs -> courses, instructors, campuses, academic_batches, exam_types)
+-- 7. dbo.papers (14 columns, non-IDENTITY PK, FKs -> courses, instructors, campuses, academic_batches, exam_types)
 IF OBJECT_ID(N'dbo.papers', N'U') IS NULL
 CREATE TABLE dbo.papers (
     paper_id            INT           NOT NULL CONSTRAINT PK_papers PRIMARY KEY,
@@ -114,44 +114,39 @@ CREATE TABLE dbo.papers (
     paper_title         NVARCHAR(240) NOT NULL,
     uploaded_at         DATETIME2(0)  NOT NULL,
     availability_status NVARCHAR(20)  NOT NULL CONSTRAINT DF_papers_status DEFAULT N'Available' CONSTRAINT CK_papers_status CHECK (availability_status IN (N'Available', N'Archived', N'Pending Review')),
-    source_system       NVARCHAR(40)  NOT NULL CONSTRAINT DF_papers_source DEFAULT N'CUI Archive Cache'
+    source_system       NVARCHAR(40)  NOT NULL CONSTRAINT DF_papers_source DEFAULT N'CUI Archive Cache',
+    file_name           NVARCHAR(260) NULL,
+    view_url            NVARCHAR(300) NULL,
+    download_url        NVARCHAR(300) NULL
 );
 GO
 
--- 8. dbo.paper_files (14 columns, IDENTITY PK, UNIQUE FK -> papers)
-IF OBJECT_ID(N'dbo.paper_files', N'U') IS NULL
-CREATE TABLE dbo.paper_files (
-    file_id             INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_paper_files PRIMARY KEY,
-    paper_id            INT               NOT NULL CONSTRAINT UQ_paper_files_paper UNIQUE CONSTRAINT FK_paper_files_paper FOREIGN KEY REFERENCES dbo.papers(paper_id),
-    file_name           NVARCHAR(260)     NOT NULL,
-    storage_path        NVARCHAR(400)     NOT NULL,
-    view_url            NVARCHAR(300)     NULL,
-    download_url        NVARCHAR(300)     NULL,
-    gdrive_file_id      NVARCHAR(128)     NULL,
-    gdrive_view_url     NVARCHAR(300)     NULL,
-    gdrive_download_url NVARCHAR(300)     NULL,
-    mime_type           NVARCHAR(60)      NOT NULL CONSTRAINT DF_paper_files_mime DEFAULT N'application/pdf',
-    file_size_bytes     BIGINT            NULL CONSTRAINT CK_paper_files_size CHECK (file_size_bytes IS NULL OR file_size_bytes >= 0),
-    checksum_sha256     CHAR(64)          NULL,
-    watermark_stripped  BIT               NOT NULL CONSTRAINT DF_paper_files_wm DEFAULT 1,
-    cached_at           DATETIME2(0)      NULL
-);
+-- Idempotent upgrade guards for existing dbo.papers tables (copies file data from legacy dbo.paper_files without dropping)
+IF COL_LENGTH(N'dbo.papers', N'file_name') IS NULL
+    ALTER TABLE dbo.papers ADD file_name NVARCHAR(260) NULL;
+IF COL_LENGTH(N'dbo.papers', N'view_url') IS NULL
+    ALTER TABLE dbo.papers ADD view_url NVARCHAR(300) NULL;
+IF COL_LENGTH(N'dbo.papers', N'download_url') IS NULL
+    ALTER TABLE dbo.papers ADD download_url NVARCHAR(300) NULL;
 GO
 
--- Idempotent upgrade guards for existing dbo.paper_files tables (no DROP/TRUNCATE)
-IF COL_LENGTH(N'dbo.paper_files', N'view_url') IS NULL
-    ALTER TABLE dbo.paper_files ADD view_url NVARCHAR(300) NULL;
-IF COL_LENGTH(N'dbo.paper_files', N'download_url') IS NULL
-    ALTER TABLE dbo.paper_files ADD download_url NVARCHAR(300) NULL;
-IF COL_LENGTH(N'dbo.paper_files', N'gdrive_file_id') IS NULL
-    ALTER TABLE dbo.paper_files ADD gdrive_file_id NVARCHAR(128) NULL;
-IF COL_LENGTH(N'dbo.paper_files', N'gdrive_view_url') IS NULL
-    ALTER TABLE dbo.paper_files ADD gdrive_view_url NVARCHAR(300) NULL;
-IF COL_LENGTH(N'dbo.paper_files', N'gdrive_download_url') IS NULL
-    ALTER TABLE dbo.paper_files ADD gdrive_download_url NVARCHAR(300) NULL;
+IF OBJECT_ID(N'dbo.paper_files', N'U') IS NOT NULL
+BEGIN
+    UPDATE p
+    SET
+        p.file_name    = COALESCE(p.file_name, pf.file_name),
+        p.view_url     = COALESCE(p.view_url, pf.view_url),
+        p.download_url = COALESCE(p.download_url, pf.download_url)
+    FROM dbo.papers AS p
+    INNER JOIN dbo.paper_files AS pf
+        ON pf.paper_id = p.paper_id
+    WHERE p.file_name IS NULL
+       OR p.view_url IS NULL
+       OR p.download_url IS NULL;
+END
 GO
 
--- 9. dbo.users (8 columns, IDENTITY PK, FK -> campuses)
+-- 8. dbo.users (8 columns, IDENTITY PK, FK -> campuses)
 IF OBJECT_ID(N'dbo.users', N'U') IS NULL
 CREATE TABLE dbo.users (
     user_id    INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_users PRIMARY KEY,
@@ -162,6 +157,20 @@ CREATE TABLE dbo.users (
     campus_id  INT               NULL CONSTRAINT FK_users_campus FOREIGN KEY REFERENCES dbo.campuses(campus_id),
     is_active  BIT               NOT NULL CONSTRAINT DF_users_active DEFAULT 1,
     created_at DATETIME2(0)      NOT NULL CONSTRAINT DF_users_created DEFAULT SYSUTCDATETIME()
+);
+GO
+
+-- 9. dbo.bookmarks (6 columns, IDENTITY PK, FKs -> users, papers, UNIQUE (user_id, paper_id))
+-- Created after both dbo.users and dbo.papers so foreign keys resolve cleanly.
+IF OBJECT_ID(N'dbo.bookmarks', N'U') IS NULL
+CREATE TABLE dbo.bookmarks (
+    bookmark_id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_bookmarks PRIMARY KEY,
+    user_id     INT               NOT NULL CONSTRAINT FK_bookmarks_user FOREIGN KEY REFERENCES dbo.users(user_id),
+    paper_id    INT               NOT NULL CONSTRAINT FK_bookmarks_paper FOREIGN KEY REFERENCES dbo.papers(paper_id),
+    priority    NVARCHAR(10)      NOT NULL CONSTRAINT DF_bookmarks_priority DEFAULT N'Medium' CONSTRAINT CK_bookmarks_priority CHECK (priority IN (N'Low', N'Medium', N'High')),
+    note        NVARCHAR(300)     NULL,
+    created_at  DATETIME2(0)      NOT NULL CONSTRAINT DF_bookmarks_created DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT UQ_bookmarks_user_paper UNIQUE (user_id, paper_id)
 );
 GO
 

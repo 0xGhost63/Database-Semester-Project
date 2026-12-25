@@ -18,7 +18,7 @@ GO
 
 -- 2. Truncate child tables (COMMENTED OUT)
 -- TRUNCATE TABLE dbo.download_logs;
--- TRUNCATE TABLE dbo.paper_files;
+-- TRUNCATE TABLE dbo.bookmarks;
 -- GO
 
 -- 3. Drop views (COMMENTED OUT)
@@ -30,8 +30,8 @@ GO
 
 -- 4. Drop all 10 tables in reverse FK-dependency order (COMMENTED OUT)
 -- DROP TABLE IF EXISTS dbo.download_logs;
+-- DROP TABLE IF EXISTS dbo.bookmarks;
 -- DROP TABLE IF EXISTS dbo.users;
--- DROP TABLE IF EXISTS dbo.paper_files;
 -- DROP TABLE IF EXISTS dbo.papers;
 -- DROP TABLE IF EXISTS dbo.exam_types;
 -- DROP TABLE IF EXISTS dbo.academic_batches;

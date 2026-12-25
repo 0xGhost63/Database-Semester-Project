@@ -22,10 +22,10 @@ CREATE NONCLUSTERED INDEX IX_papers_instructor_exam
     ON dbo.papers (instructor_id, exam_type_id);
 GO
 
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_paper_files_sized_only' AND object_id = OBJECT_ID(N'dbo.paper_files'))
-CREATE NONCLUSTERED INDEX IX_paper_files_sized_only
-    ON dbo.paper_files (paper_id)
-    WHERE file_size_bytes IS NOT NULL;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_bookmarks_paper_priority' AND object_id = OBJECT_ID(N'dbo.bookmarks'))
+CREATE NONCLUSTERED INDEX IX_bookmarks_paper_priority
+    ON dbo.bookmarks (paper_id, priority)
+    INCLUDE (user_id, created_at);
 GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_download_logs_user_time' AND object_id = OBJECT_ID(N'dbo.download_logs'))
@@ -63,21 +63,16 @@ SELECT
     paper.paper_title,
     paper.availability_status,
     paper.uploaded_at,
-    paper_file.file_name,
-    paper_file.watermark_stripped,
-    paper_file.view_url,
-    paper_file.download_url,
-    paper_file.gdrive_file_id,
-    paper_file.gdrive_view_url,
-    paper_file.gdrive_download_url
+    paper.file_name,
+    paper.view_url,
+    paper.download_url
 FROM dbo.papers AS paper
 INNER JOIN dbo.courses          AS course     ON course.course_id        = paper.course_id
 INNER JOIN dbo.departments      AS dept       ON dept.dept_id            = course.dept_id
 INNER JOIN dbo.instructors      AS instructor ON instructor.instructor_id = paper.instructor_id
 LEFT  JOIN dbo.campuses         AS campus     ON campus.campus_id        = paper.campus_id
 LEFT  JOIN dbo.academic_batches AS batch      ON batch.batch_id          = paper.batch_id
-INNER JOIN dbo.exam_types       AS exam_type  ON exam_type.exam_type_id  = paper.exam_type_id
-LEFT  JOIN dbo.paper_files      AS paper_file ON paper_file.paper_id     = paper.paper_id;
+INNER JOIN dbo.exam_types       AS exam_type  ON exam_type.exam_type_id  = paper.exam_type_id;
 GO
 
 CREATE OR ALTER VIEW dbo.vw_campus_department_summary
@@ -200,13 +195,15 @@ GRANT SELECT ON dbo.vw_campus_department_summary TO [vault_reader];
 GRANT SELECT ON dbo.campuses                     TO [vault_reader];
 GRANT SELECT ON dbo.courses                      TO [vault_reader];
 GRANT SELECT ON dbo.papers                       TO [vault_reader];
+GRANT SELECT ON dbo.bookmarks                    TO [vault_reader];
 
--- Analyst gets all views + INSERT on download_logs
+-- Analyst gets all views + INSERT on download_logs + bookmark management
 GRANT SELECT ON dbo.vw_paper_catalog             TO [vault_analyst];
 GRANT SELECT ON dbo.vw_campus_department_summary TO [vault_analyst];
 GRANT SELECT ON dbo.vw_instructor_workload       TO [vault_analyst];
 GRANT SELECT ON dbo.vw_download_analytics        TO [vault_analyst];
 GRANT INSERT ON dbo.download_logs                TO [vault_analyst];
+GRANT SELECT, INSERT, UPDATE ON dbo.bookmarks    TO [vault_analyst];
 
 -- Demonstrate REVOKE (temporarily grant then revoke UPDATE on papers)
 GRANT  UPDATE ON dbo.papers TO [vault_analyst];
@@ -214,6 +211,7 @@ REVOKE UPDATE ON dbo.papers FROM [vault_analyst];
 
 -- Demonstrate DENY (explicitly block DELETE and user email peeking)
 DENY DELETE ON dbo.papers        TO [vault_reader];
+DENY DELETE ON dbo.bookmarks     TO [vault_reader];
 DENY DELETE ON dbo.download_logs TO [vault_reader];
 DENY SELECT ON dbo.users         TO [vault_reader];
 GO

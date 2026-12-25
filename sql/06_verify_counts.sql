@@ -17,8 +17,8 @@ SELECT N'instructors',                    COUNT(*)              FROM dbo.instruc
 SELECT N'academic_batches',               COUNT(*)              FROM dbo.academic_batches UNION ALL
 SELECT N'exam_types',                     COUNT(*)              FROM dbo.exam_types       UNION ALL
 SELECT N'papers',                         COUNT(*)              FROM dbo.papers           UNION ALL
-SELECT N'paper_files',                    COUNT(*)              FROM dbo.paper_files      UNION ALL
 SELECT N'users',                          COUNT(*)              FROM dbo.users            UNION ALL
+SELECT N'bookmarks',                      COUNT(*)              FROM dbo.bookmarks        UNION ALL
 SELECT N'download_logs',                  COUNT(*)              FROM dbo.download_logs;
 GO
 
@@ -55,5 +55,12 @@ WHERE prerequisite_course_id IS NOT NULL
 UNION ALL
 SELECT N'Instructors with supervisors (SELF JOIN)', COUNT(*)
 FROM dbo.instructors
-WHERE supervisor_id IS NOT NULL;
+WHERE supervisor_id IS NOT NULL
+UNION ALL
+SELECT N'Papers with file_name migrated into dbo.papers', COUNT(*)
+FROM dbo.papers
+WHERE file_name IS NOT NULL
+UNION ALL
+SELECT N'Sample bookmarks', COUNT(*)
+FROM dbo.bookmarks;
 GO
