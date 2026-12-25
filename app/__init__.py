@@ -9,9 +9,22 @@ from app.routes.operations import operations_bp
 from app.routes.sql_docs import sql_bp
 
 
+def format_file_size(size_bytes) -> str:
+    """Format byte counts into human-readable B, KB, or MB strings."""
+    if size_bytes is None:
+        return ""
+    size = float(size_bytes)
+    if size < 1024:
+        return f"{int(size)} B"
+    if size < 1024 * 1024:
+        return f"{size / 1024:.1f} KB"
+    return f"{size / (1024 * 1024):.2f} MB"
+
+
 def create_app(config_class=Config) -> Flask:
     app = Flask(__name__)
     app.config.from_object(config_class)
+    app.jinja_env.filters["format_file_size"] = format_file_size
 
     @app.context_processor
     def inject_globals():

@@ -18,23 +18,36 @@
   <form method="post">
     <div class="form-grid">
       {% for col in cfg.columns %}
-        {% set raw_val = record.get(col.name, '') %}
-        {% set current_val = raw_val if raw_val is not none else '' %}
-        <div class="form-field {{ 'full' if col.type == 'textarea' else '' }}">
-          <label for="field-{{ col.name }}">{{ col.label }}{% if col.required %} *{% endif %}</label>
-          {% if col.type == 'textarea' %}
-            <textarea id="field-{{ col.name }}" name="{{ col.name }}" rows="3" {% if col.required %}required{% endif %}>{{ current_val }}</textarea>
-          {% else %}
-            <input
-              id="field-{{ col.name }}"
-              name="{{ col.name }}"
-              type="{{ col.type }}"
-              step="any"
-              value="{{ current_val }}"
-              {% if col.required %}required{% endif %}
-            />
-          {% endif %}
-        </div>
+        {% if not col.hidden_in_ui %}
+          {% set raw_val = record.get(col.name, '') %}
+          {% set current_val = raw_val if raw_val is not none else '' %}
+          <div class="form-field {{ 'full' if col.type == 'textarea' else '' }}">
+            <label for="field-{{ col.name }}">{{ col.label }}{% if col.required %} *{% endif %}</label>
+            {% if col.type == 'textarea' %}
+              <textarea id="field-{{ col.name }}" name="{{ col.name }}" rows="3" {% if col.required %}required{% endif %}>{{ current_val }}</textarea>
+            {% elif col.type == 'select' %}
+              <select id="field-{{ col.name }}" name="{{ col.name }}" {% if col.required %}required{% endif %}>
+                {% if not col.required %}
+                  <option value="">-- None --</option>
+                {% elif mode == 'Add' and current_val == '' %}
+                  <option value="">-- Select {{ col.label }} --</option>
+                {% endif %}
+                {% for opt_val, opt_label in (form_options or {}).get(col.name, []) %}
+                  <option value="{{ opt_val }}" {% if current_val|string == opt_val|string %}selected{% endif %}>{{ opt_label }}</option>
+                {% endfor %}
+              </select>
+            {% else %}
+              <input
+                id="field-{{ col.name }}"
+                name="{{ col.name }}"
+                type="{{ col.type }}"
+                step="any"
+                value="{{ current_val }}"
+                {% if col.required %}required{% endif %}
+              />
+            {% endif %}
+          </div>
+        {% endif %}
       {% endfor %}
     </div>
 

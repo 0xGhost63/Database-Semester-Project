@@ -106,13 +106,96 @@ def get_table_counts() -> List[Dict[str, Any]]:
     return counts
 
 
+def _get_lookup_rows(table_name: str) -> List[Dict[str, Any]]:
+    """Fetch rows for a lookup table from MS SQL when connected, otherwise from cache."""
+    if check_connection():
+        rows, ok = query_rows(f"SELECT * FROM dbo.[{table_name}]")
+        if ok:
+            return rows
+    return _load_cache().get(table_name, [])
+
+
+def _enrich_papers_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Attach human-readable FK display fields to papers rows without mutating DB fields."""
+    if not rows:
+        return rows
+    courses = {r["course_id"]: r for r in _get_lookup_rows("courses")}
+    instructors = {r["instructor_id"]: r for r in _get_lookup_rows("instructors")}
+    campuses = {r["campus_id"]: r for r in _get_lookup_rows("campuses")}
+    batches = {r["batch_id"]: r for r in _get_lookup_rows("academic_batches")}
+    exam_types = {r["exam_type_id"]: r for r in _get_lookup_rows("exam_types")}
+
+    enriched: List[Dict[str, Any]] = []
+    for row in rows:
+        r = dict(row)
+        c = courses.get(r.get("course_id"))
+        r["course_display"] = f"{c['course_code']} - {c['course_title']}" if c else None
+
+        ins = instructors.get(r.get("instructor_id"))
+        r["instructor_display"] = ins.get("full_name") if ins else None
+
+        cmp = campuses.get(r.get("campus_id"))
+        r["campus_display"] = cmp.get("campus_name") if cmp else None
+
+        b = batches.get(r.get("batch_id"))
+        r["batch_display"] = b.get("batch_code") if b else None
+
+        ex = exam_types.get(r.get("exam_type_id"))
+        r["exam_type_display"] = (ex.get("display_label") or ex.get("exam_type")) if ex else None
+
+        enriched.append(r)
+    return enriched
+
+
+def get_form_options(cfg: Dict[str, Any]) -> Dict[str, List[Tuple[Any, str]]]:
+    """Return dropdown options for foreign-key and enum fields in Add/Edit forms."""
+    if cfg["table"] != "papers":
+        return {}
+    courses = sorted(_get_lookup_rows("courses"), key=lambda x: (x.get("course_code") or ""))
+    instructors = sorted(_get_lookup_rows("instructors"), key=lambda x: (x.get("full_name") or ""))
+    campuses = sorted(_get_lookup_rows("campuses"), key=lambda x: (x.get("campus_name") or ""))
+    batches = sorted(_get_lookup_rows("academic_batches"), key=lambda x: (x.get("batch_id") or 0))
+    exam_types = sorted(_get_lookup_rows("exam_types"), key=lambda x: (x.get("exam_type_id") or 0))
+    return {
+        "course_id": [(c["course_id"], f"{c['course_code']} - {c['course_title']}") for c in courses],
+        "instructor_id": [(i["instructor_id"], i["full_name"]) for i in instructors],
+        "campus_id": [(c["campus_id"], c["campus_name"]) for c in campuses],
+        "batch_id": [(b["batch_id"], b["batch_code"]) for b in batches],
+        "exam_type_id": [(e["exam_type_id"], e.get("display_label") or e.get("exam_type")) for e in exam_types],
+        "availability_status": [
+            ("Available", "Available"),
+            ("Archived", "Archived"),
+            ("Pending Review", "Pending Review"),
+        ],
+    }
+
+
 def get_all_columns(cfg: Dict[str, Any]) -> List[Dict[str, str]]:
-    cols = [{"key": cfg["pk"], "label": cfg["pk"]}]
-    cols.extend({"key": c["name"], "label": c["label"]} for c in cfg["columns"])
-    if cfg["table"] == "papers":
-        cols.append({"key": "view_url", "label": "view_url"})
-        cols.append({"key": "download_url", "label": "download_url"})
-    for added_name, _ in _ADDED_COLUMNS.get(cfg["table"], []):
+    table_name = cfg["table"]
+    if table_name == "papers":
+        cols = [
+            {"key": "paper_title", "label": "Paper Title"},
+            {"key": "course_display", "label": "Course"},
+            {"key": "instructor_display", "label": "Instructor"},
+            {"key": "campus_display", "label": "Campus"},
+            {"key": "batch_display", "label": "Academic Batch"},
+            {"key": "exam_type_display", "label": "Exam Type"},
+            {"key": "variant", "label": "Variant"},
+            {"key": "uploaded_at", "label": "Uploaded At"},
+            {"key": "availability_status", "label": "Availability Status"},
+        ]
+    elif table_name == "paper_files":
+        cols = [
+            {"key": "paper_id", "label": "Paper ID"},
+            {"key": "file_name", "label": "File Name"},
+            {"key": "file_size_bytes", "label": "File Size", "format": "file_size"},
+            {"key": "view_url", "label": "View PDF"},
+            {"key": "download_url", "label": "Download PDF"},
+        ]
+    else:
+        cols = [{"key": cfg["pk"], "label": cfg["pk"]}]
+        cols.extend({"key": c["name"], "label": c["label"]} for c in cfg["columns"])
+    for added_name, _ in _ADDED_COLUMNS.get(table_name, []):
         if not any(x["key"] == added_name for x in cols):
             cols.append({"key": added_name, "label": f"{added_name} (Added)"})
     return cols
@@ -132,20 +215,21 @@ def fetch_table_rows(
     if check_connection():
         rows, ok = query_rows(f"SELECT * FROM dbo.[{table_name}] ORDER BY [{pk_col}]")
         if ok:
+            if table_name == "papers":
+                rows = _enrich_papers_rows(rows)
             if search:
                 q = search.lower()
                 rows = [r for r in rows if any(q in str(v).lower() for v in r.values() if v is not None)]
             total = len(rows)
-            if rows:
+            if rows and table_name not in ("papers", "paper_files"):
                 col_defs = [{"key": k, "label": k} for k in rows[0].keys()]
-                if table_name == "papers":
-                    col_defs.append({"key": "view_url", "label": "view_url"})
-                    col_defs.append({"key": "download_url", "label": "download_url"})
             page_rows = _attach_live_pdf_links(rows[offset : offset + per_page], table_name)
             return page_rows, total, col_defs
 
     cache = _load_cache()
     rows = cache.get(table_name, [])
+    if table_name == "papers":
+        rows = _enrich_papers_rows(rows)
     if search:
         q = search.lower()
         rows = [r for r in rows if any(q in str(v).lower() for v in r.values() if v is not None)]
@@ -168,12 +252,22 @@ def fetch_record(cfg: Dict[str, Any], record_id: int) -> Optional[Dict[str, Any]
     return None
 
 
+def _resolve_insert_value(table_name: str, col: Dict[str, Any], data: Dict[str, Any]) -> Any:
+    """Resolve a column value for INSERT, supplying safe defaults for hidden technical fields."""
+    name = col["name"]
+    if name in data:
+        return data[name]
+    if table_name == "paper_files" and name == "storage_path":
+        return f"Past_Papers/{data.get('file_name') or 'unnamed.pdf'}"
+    return col.get("default")
+
+
 def insert_record(cfg: Dict[str, Any], data: Dict[str, Any]) -> Tuple[bool, str]:
     table_name = cfg["table"]
     pk_col = cfg["pk"]
     if check_connection():
         cols = [c["name"] for c in cfg["columns"]]
-        vals = [data.get(c) for c in cols]
+        vals = [_resolve_insert_value(table_name, c, data) for c in cfg["columns"]]
         if not cfg.get("identity", True):
             cols = [pk_col] + cols
             row, _ = query_one(f"SELECT ISNULL(MAX([{pk_col}]), 0) + 1 AS next_id FROM dbo.[{table_name}]")
@@ -188,7 +282,7 @@ def insert_record(cfg: Dict[str, Any], data: Dict[str, Any]) -> Tuple[bool, str]
     next_id = max((int(r.get(pk_col) or 0) for r in rows), default=0) + 1
     new_row = {pk_col: next_id}
     for c in cfg["columns"]:
-        new_row[c["name"]] = data.get(c["name"])
+        new_row[c["name"]] = _resolve_insert_value(table_name, c, data)
     for added_name, _ in _ADDED_COLUMNS.get(table_name, []):
         new_row[added_name] = None
     rows.insert(0, new_row)
@@ -198,17 +292,17 @@ def insert_record(cfg: Dict[str, Any], data: Dict[str, Any]) -> Tuple[bool, str]
 def update_record(cfg: Dict[str, Any], record_id: int, data: Dict[str, Any]) -> Tuple[bool, str]:
     table_name = cfg["table"]
     pk_col = cfg["pk"]
+    editable_cols = [c["name"] for c in cfg["columns"] if not c.get("hidden_in_ui")]
     if check_connection():
-        cols = [c["name"] for c in cfg["columns"]]
-        set_clause = ", ".join(f"[{c}] = ?" for c in cols)
-        vals = [data.get(c) for c in cols] + [record_id]
+        set_clause = ", ".join(f"[{c}] = ?" for c in editable_cols)
+        vals = [data.get(c) for c in editable_cols] + [record_id]
         return execute_statement(f"UPDATE dbo.[{table_name}] SET {set_clause} WHERE [{pk_col}] = ?", tuple(vals))
 
     cache = _load_cache()
     for row in cache.get(table_name, []):
         if row.get(pk_col) == record_id:
-            for c in cfg["columns"]:
-                row[c["name"]] = data.get(c["name"])
+            for c in editable_cols:
+                row[c] = data.get(c)
             return True, f"(Cache mode) Updated record #{record_id} in {cfg['title']}."
     return False, f"Record #{record_id} was not found."
 

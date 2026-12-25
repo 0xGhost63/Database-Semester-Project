@@ -52,8 +52,12 @@
             <td>
               {% if val is none %}
                 <span class="null-chip">NULL</span>
-              {% elif col.key in ('view_url', 'download_url') %}
-                <a href="{{ val }}" target="_blank" rel="noopener" class="raw-url-link">{{ val }}</a>
+              {% elif col.key == 'view_url' %}
+                <a href="{{ val }}" target="_blank" rel="noopener" class="btn-mini">View PDF</a>
+              {% elif col.key == 'download_url' %}
+                <a href="{{ val }}" target="_blank" rel="noopener" class="btn-mini">Download PDF</a>
+              {% elif col.get('format') == 'file_size' %}
+                {{ val|format_file_size }}
               {% else %}
                 {{ val }}
               {% endif %}

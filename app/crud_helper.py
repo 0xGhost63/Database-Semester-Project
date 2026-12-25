@@ -11,6 +11,7 @@ from app.data_store import (
     delete_record,
     fetch_record,
     fetch_table_rows,
+    get_form_options,
     insert_record,
     update_record,
 )
@@ -19,11 +20,15 @@ from app.data_store import (
 def extract_form_values(columns: List[Dict[str, Any]], form: Any) -> Dict[str, Any]:
     values: Dict[str, Any] = {}
     for col in columns:
+        if col.get("hidden_in_ui"):
+            continue
         raw = form.get(col["name"], "").strip()
         if raw == "":
             values[col["name"]] = None
         elif col["type"] == "number":
             values[col["name"]] = float(raw) if "." in raw else int(raw)
+        elif col.get("value_type") == "int":
+            values[col["name"]] = int(raw)
         elif col["type"] == "datetime-local":
             values[col["name"]] = raw.replace("T", " ")
         else:
@@ -58,12 +63,13 @@ def render_table_list(cfg: Dict[str, Any]):
 
 def handle_table_create(cfg: Dict[str, Any]):
     list_url = url_for("tables.list_table", slug=cfg["slug"])
+    form_options = get_form_options(cfg)
     if request.method == "POST":
         try:
             values = extract_form_values(cfg["columns"], request.form)
         except ValueError:
             flash("Please enter valid numeric values for number fields.", "error")
-            return render_template("table_form.html", cfg=cfg, mode="Add", record={})
+            return render_template("table_form.html", cfg=cfg, mode="Add", record={}, form_options=form_options)
 
         ok, msg = insert_record(cfg, values)
         if ok:
@@ -71,30 +77,31 @@ def handle_table_create(cfg: Dict[str, Any]):
             return redirect(list_url)
         flash(msg, "error")
 
-    return render_template("table_form.html", cfg=cfg, mode="Add", record={})
+    return render_template("table_form.html", cfg=cfg, mode="Add", record={}, form_options=form_options)
 
 
 def handle_table_edit(cfg: Dict[str, Any], record_id: int):
     list_url = url_for("tables.list_table", slug=cfg["slug"])
+    form_options = get_form_options(cfg)
     if request.method == "POST":
         try:
             values = extract_form_values(cfg["columns"], request.form)
         except ValueError:
             flash("Please enter valid numeric values for number fields.", "error")
-            return render_template("table_form.html", cfg=cfg, mode="Edit", record={})
+            return render_template("table_form.html", cfg=cfg, mode="Edit", record={}, form_options=form_options)
 
         ok, msg = update_record(cfg, record_id, values)
         if ok:
             flash(msg or f"Updated record #{record_id} in {cfg['title']}.", "success")
             return redirect(list_url)
         flash(msg, "error")
-        return render_template("table_form.html", cfg=cfg, mode="Edit", record=values)
+        return render_template("table_form.html", cfg=cfg, mode="Edit", record=values, form_options=form_options)
 
     record = fetch_record(cfg, record_id)
     if not record:
         flash(f"Record #{record_id} was not found.", "error")
         return redirect(list_url)
-    return render_template("table_form.html", cfg=cfg, mode="Edit", record=record)
+    return render_template("table_form.html", cfg=cfg, mode="Edit", record=record, form_options=form_options)
 
 
 def handle_table_delete(cfg: Dict[str, Any], record_id: int):
