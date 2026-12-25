@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Views, Indexes & DCL{% endblock %}
+
+{% block content %}
+<div class="inner-hero">
+  <div>
+    <div class="eyebrow-row">
+      <span class="tilted-pill is-orange">Req #9</span>
+      <span class="tilted-pill is-black">4 Views · 5 Indexes · DCL</span>
+    </div>
+    <h1 class="section-heading left-align">Views, Indexes &amp; DCL</h1>
+    <p class="lead-copy">Complete MS SQL Server performance &amp; security layer from <code>sql/05_indexes_views_dcl.sql</code>.</p>
+  </div>
+  <a href="{{ url_for('sql_docs.download_sql', filename='05_indexes_views_dcl.sql') }}" class="cta-btn">
+    <span class="cta-text">Download SQL</span>
+    <span class="cta-btn-arrow" aria-hidden="true">&#8595;</span>
+    <span class="cta-btn-fill-hover" aria-hidden="true"></span>
+  </a>
+</div>
+
+<div class="two-col-cards">
+  <section class="surface-card">
+    <span class="tilted-pill is-black is-inline">Indexes (5)</span>
+    <h2 class="card-heading">Covering &amp; Filtered Indexes</h2>
+    <div class="meta-list">
+      {% for idx_name, idx_type, idx_def in indexes %}
+        <div class="meta-list-item">
+          <div class="meta-list-top">
+            <code>{{ idx_name }}</code>
+            <span class="prov-badge">{{ idx_type }}</span>
+          </div>
+          <div class="meta-list-desc">{{ idx_def }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="surface-card">
+    <span class="tilted-pill is-orange is-inline">DCL Security</span>
+    <h2 class="card-heading">Roles, GRANT, REVOKE &amp; DENY</h2>
+    <div class="meta-list">
+      {% for role, action, target in dcl_items %}
+        <div class="meta-list-item">
+          <div class="meta-list-top">
+            <code>{{ role }}</code>
+            <span class="prov-badge {{ 'is-warn' if 'DENY' in action or 'REVOKE' in action else '' }}">{{ action }}</span>
+          </div>
+          <div class="meta-list-desc">{{ target }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+{% for view in views %}
+  <section class="surface-card">
+    <div class="card-head-row">
+      <div>
+        <span class="tilted-pill is-orange is-inline">VIEW</span>
+        <h2 class="card-heading">dbo.{{ view.title }}</h2>
+        <p class="lead-copy compact">{{ view.description }}</p>
+      </div>
+      <span class="row-count-chip">{{ view.row_count }} rows shown</span>
+    </div>
+
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            {% for col in view.columns %}
+              <th>{{ col }}</th>
+            {% else %}
+              <th>Result</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in view.rows %}
+            <tr>
+              {% for col in view.columns %}
+                {% set val = row.get(col) %}
+                <td>
+                  {% if val is none %}
+                    <span class="null-chip">NULL</span>
+                  {% elif col in ('view_url', 'download_url') %}
+                    <a href="{{ val }}" target="_blank" rel="noopener" class="raw-url-link">{{ val }}</a>
+                  {% else %}
+                    {{ val }}
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="{{ view.columns|length or 1 }}" class="empty-cell">No data yet.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endfor %}
+{% endblock %}

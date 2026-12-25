@@ -1,0 +1,315 @@
+{% extends "base.html" %}
+{% block title %}Home Showcase{% endblock %}
+
+{% block content %}
+<!-- SECTION 1: HERO (Exact Two26 Blush Gradient + Loops + Tilted Pills + Cats + Curved Marquee) -->
+<section class="section-hero">
+  <div class="section-hero-wrapper">
+    <!-- Exact Hero Left & Right Decorative Orange Loops from design.md -->
+    <div class="hero-path-svg-left" aria-hidden="true">
+      <svg viewBox="0 0 229 599" fill="none">
+        <path class="hero-loop-path" d="M33.502 584.112C104.502 557.112 147.911 474.964 143.002 393.612C139.502 335.612 106.002 281.612 59.0025 252.612C7.82072 221.032 -4.20053 385.572 52.5031 405.612C140.218 436.612 225.002 369.112 212.002 252.612C208.376 220.111 192.539 178.612 152.002 121.612C117.866 73.6124 42.0029 11.6124 42.0029 11.6124" stroke="#FF5400" stroke-width="30" stroke-linecap="round" />
+      </svg>
+    </div>
+    <div class="hero-path-svg-right" aria-hidden="true">
+      <svg viewBox="0 0 354 487" fill="none">
+        <path class="hero-loop-path" d="M250.687 12.2982C192.69 52.7982 114.69 199.814 245.687 315.798C376.684 431.783 364.19 140.889 235.187 83.2982C153.19 46.6926 54.8365 106.798 30.1893 172.298C-59.5565 410.798 277.687 471.798 277.687 471.798" stroke="#FF5400" stroke-width="30" stroke-linecap="round" />
+      </svg>
+    </div>
+
+    <div class="hero-text">
+      <h1 class="heading">LOOKING<br />SUSPICIOUSLY<br />NORMALIZED</h1>
+
+      <div class="hero-pill two">
+        <span class="hero-pill-text">10 Normalized Tables</span>
+      </div>
+      <div class="hero-pill one">
+        <span class="hero-pill-text">1,184 Real Papers</span>
+      </div>
+      <div class="hero-pill three">
+        <span class="hero-pill-text">CUI ExamStash</span>
+      </div>
+    </div>
+
+    <div class="hero-actions-row">
+      <a href="{{ url_for('tables.list_table', slug='papers') }}" class="cta-btn">
+        <span class="cta-text">Browse 1,184 Papers</span>
+        <span class="cta-btn-arrow" aria-hidden="true">
+          <svg class="svg-arrow-cta" width="10" height="10" viewBox="0 0 10 10" fill="none">
+            <path d="M1.46439 8.53621L8.53546 1.46515M3.05538 1.28837L8.53546 1.46515L8.71223 6.94522" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+        <span class="cta-btn-fill-hover" aria-hidden="true"></span>
+      </a>
+      <button type="button" class="btn-outline" data-drop-trigger>
+        Try DROP TABLE (I dare you)
+      </button>
+    </div>
+
+    <!-- Hero Looping Character & Cats Video (mix-blend-mode: darken!) + Inline SVG Fallback -->
+    <div class="hero-video-bg">
+      <video class="hero-video-loop"
+             autoplay loop muted playsinline
+             poster="https://cdn.prod.website-files.com/6a7d9d7d7c99784ba2cac874%2F6a7db9b17a581584f4171aad_Hero_poster.0000000.jpg"
+             onerror="this.style.display='none'; document.getElementById('heroCatsFallback').style.display='block';">
+        <source src="https://cdn.prod.website-files.com/6aaad679fdb9d914f7f52049/6aaad679fdb9d914f7f52055_Hero_webm.webm" type="video/webm" />
+        <source src="https://cdn.prod.website-files.com/6aaad679fdb9d914f7f52049/6aaad679fdb9d914f7f52055_Hero_mp4.mp4" type="video/mp4" />
+      </video>
+
+      <!-- Adorable animated fallback duo (Oreo & Oliver) -->
+      <svg id="heroCatsFallback" class="hero-cats-fallback" viewBox="0 0 640 280" fill="none" style="display:none;" aria-label="Oreo and Oliver holding SQL placards">
+        <g class="cat-bob-left">
+          <rect x="110" y="60" width="130" height="72" rx="14" transform="rotate(-6 110 60)" fill="#FF5400"/>
+          <text x="174" y="106" text-anchor="middle" fill="#FDF8F5" font-family="Antonio, sans-serif" font-weight="700" font-size="38" transform="rotate(-6 174 96)">T-SQL</text>
+          <ellipse cx="170" cy="218" rx="52" ry="34" fill="#FF5400"/>
+          <circle cx="170" cy="176" r="32" fill="#FF5400"/>
+          <polygon points="142,158 136,128 164,148" fill="#FF5400"/>
+          <polygon points="198,158 204,128 176,148" fill="#FF5400"/>
+          <circle cx="158" cy="172" r="4" fill="#000"/><circle cx="182" cy="172" r="4" fill="#000"/>
+          <path d="M166 182 L174 182 L170 186 Z" fill="#000"/>
+        </g>
+        <g class="cat-bob-right">
+          <rect x="380" y="54" width="150" height="72" rx="14" transform="rotate(5 380 54)" fill="#000"/>
+          <text x="455" y="100" text-anchor="middle" fill="#FDF8F5" font-family="Antonio, sans-serif" font-weight="700" font-size="38" transform="rotate(5 455 90)">10 TBLS</text>
+          <ellipse cx="458" cy="218" rx="52" ry="34" fill="#000"/>
+          <circle cx="458" cy="176" r="32" fill="#000"/>
+          <polygon points="430,158 424,128 452,148" fill="#000"/>
+          <polygon points="486,158 492,128 464,148" fill="#000"/>
+          <ellipse cx="458" cy="186" rx="18" ry="14" fill="#FDF8F5"/>
+          <circle cx="446" cy="172" r="4" fill="#FDF8F5"/><circle cx="470" cy="172" r="4" fill="#FDF8F5"/>
+          <circle cx="446" cy="172" r="2" fill="#000"/><circle cx="470" cy="172" r="2" fill="#000"/>
+          <path d="M454 182 L462 182 L458 186 Z" fill="#FF5400"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Exact Curved Ribbon Marquee SVG from design.md -->
+    <div class="hero-marquee" aria-hidden="true">
+      <svg viewBox="0 0 1440 370" preserveAspectRatio="xMidYMid slice" fill="none">
+        <defs>
+          <path id="vaultMarqueeTextPath" d="M-43.0867 292.81C179.631 174.299 464.078 116.458 712.699 90.6403C934.59 67.5984 1166.5 74.6231 1436.89 105.117 L 5000 507" />
+        </defs>
+        <path class="marquee-bg-path" d="M-43.0867 292.81C179.631 174.299 464.078 116.458 712.699 90.6403C934.59 67.5984 1166.5 74.6231 1436.89 105.117" stroke="#FF5400" stroke-width="116" stroke-linecap="round" stroke-linejoin="round" />
+        <text class="hero-marquee-text" font-size="60" font-weight="800" fill="#FDF8F5" letter-spacing="0.04em" dominant-baseline="central">
+          <textPath id="vaultMarqueeTP" href="#vaultMarqueeTextPath" startOffset="0">
+            <tspan>CUI EXAMSTASH &bull; MS SQL SERVER &bull; NO FUNNY DROPS &bull; </tspan>
+            <tspan>CUI EXAMSTASH &bull; MS SQL SERVER &bull; NO FUNNY DROPS &bull; </tspan>
+            <tspan>CUI EXAMSTASH &bull; MS SQL SERVER &bull; NO FUNNY DROPS &bull; </tspan>
+            <tspan>CUI EXAMSTASH &bull; MS SQL SERVER &bull; NO FUNNY DROPS &bull; </tspan>
+            <tspan>CUI EXAMSTASH &bull; MS SQL SERVER &bull; NO FUNNY DROPS &bull; </tspan>
+            <tspan>CUI EXAMSTASH &bull; MS SQL SERVER &bull; NO FUNNY DROPS &bull; </tspan>
+          </textPath>
+        </text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 2: PINNED ABOUT STATEMENT (Scrubbed Color Character Reveal + 3 Orange Pills) -->
+<section class="section-about" id="aboutSection">
+  <div class="about-pinned">
+    <div class="about-text">A BIT ABOUT THIS DATABASE</div>
+    <p class="about-para" id="aboutPara">
+      Real academic archives deserve real relational discipline. That’s why all ten tables, five native joins, four views, and every foreign key are built in pure T-SQL with zero shortcuts.
+    </p>
+    <div class="about-pill second">Professional over-normalizers</div>
+    <div class="about-pill first">Zero dangling foreign keys</div>
+    <div class="about-pill third">Allergic to uncommented DROPs</div>
+  </div>
+</section>
+
+<!-- SECTION 3: BIDIRECTIONAL SHOWCASE SLIDER (All 10 Tables with Center-Scale Depth!) -->
+<section class="section-slider-showcase">
+  <div class="showcase-header">
+    <span class="section-eyebrow">LIVE SCHEMA DECK</span>
+    <h2 class="section-heading">All 10 Tables</h2>
+  </div>
+  <div class="showcase-viewport">
+    <div class="showcase-slider" id="showcaseSlider">
+      {% for tbl in counts %}
+        <a href="{{ url_for('tables.list_table', slug=tbl.slug) }}" class="showcase-slide" style="--card-accent: {{ tbl.brush_color }};">
+          <div class="slide-top">
+            <span class="slide-code">{{ tbl.short }}</span>
+            <span class="slide-prov">{{ tbl.provenance }}</span>
+          </div>
+          <div class="slide-big-num">{{ tbl.total }}</div>
+          <div class="slide-bottom">
+            <span class="slide-title">{{ tbl.title }}</span>
+            <span class="slide-sub">dbo.{{ tbl.table }}</span>
+          </div>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 4: FEATURED LAB MODULES GRID (Exact Brush-Stroke Hover Reveal!) -->
+<section class="section-projects">
+  <div class="section-projects-header">
+    <span class="section-eyebrow">DB LAB REQUIREMENTS</span>
+    <h2 class="section-heading">Selected Works</h2>
+  </div>
+
+  <div class="projects-list">
+    {% for mod in featured_modules %}
+      {% set target_url = url_for(mod.endpoint, slug=mod.slug) if mod.get('slug') else url_for(mod.endpoint) %}
+      <a href="{{ target_url }}" class="project-card" data-brush-color="{{ mod.color }}">
+        <div class="project-card-img-wrapper">
+          <div class="project-card-base">
+            <div class="project-big-badge" style="color: {{ mod.color }};">{{ mod.badge }}</div>
+            <div class="project-base-sub">{{ mod.note }}</div>
+          </div>
+          <!-- Exact Project Brush-Stroke SVG from design.md -->
+          <svg class="project-img-svg" viewBox="0 0 728 1020" preserveAspectRatio="xMidYMid slice" fill="none" style="color: {{ mod.color }};">
+            <path class="brush-path" d="M25.002 153.857C25.002 153.857 151.002 -28.0122 236.002 40.3572C351.002 132.857 -86.2292 534.598 62.5019 617.857C173.257 679.857 466.502 -70.1428 646.002 40.3572C889.446 190.221 -74.3269 862.107 151.002 983.857C337.002 1084.36 526.502 453.148 665.002 551.357C803.502 649.566 415.502 926.187 501.002 983.857C586.502 1041.53 703.002 794.357 703.002 794.357" stroke="currentColor" stroke-width="0" stroke-linecap="round" />
+          </svg>
+          <div class="project-card-hover-label">
+            <span>OPEN MODULE &#8599;</span>
+          </div>
+        </div>
+        <div class="project-detail">
+          <div class="project-logo" style="background: {{ mod.color }};">{{ mod.badge }}</div>
+          <div class="project-detail-header">
+            <div class="project-name-text">{{ mod.title }}</div>
+            <div class="project-detail-btm">
+              <span class="project-detail-text">{{ mod.subtitle }}</span>
+              <span class="projects-arrow" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                  <path d="M1.17273 17.9405L18.6533 2.29983M5.84177 1.17288L18.6533 2.29983L18.3543 15.1573" stroke="#F9E2E1" stroke-width="2.34564" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+            </div>
+          </div>
+        </div>
+      </a>
+    {% endfor %}
+  </div>
+
+  <div class="projects-end">
+    <p class="projects-end-para">WE COULD KEEP GOING, BUT THERE’S A WHOLE SIDEBAR FOR THAT.</p>
+    <div class="projects-pill projects-pill-first">The schema thickens</div>
+    <div class="projects-pill projects-pill-second">Very normalized</div>
+    <div class="projects-pill projects-pill-fourth">There’s 9 JOINs</div>
+    <a href="{{ url_for('joins.joins_page') }}" class="cta-btn">
+      <span class="cta-text">Inspect All Joins</span>
+      <span class="cta-btn-arrow" aria-hidden="true">
+        <svg class="svg-arrow-cta" width="10" height="10" viewBox="0 0 10 10" fill="none">
+          <path d="M1.46439 8.53621L8.53546 1.46515M3.05538 1.28837L8.53546 1.46515L8.71223 6.94522" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </span>
+      <span class="cta-btn-fill-hover" aria-hidden="true"></span>
+    </a>
+  </div>
+</section>
+
+<!-- SECTION 5: STACKED TESTIMONIALS / LAB HIGHLIGHTS DECK (Exact Grid Stack + Custom Cursor Arrow!) -->
+<section class="section-testimonials">
+  <div class="section-projects-header">
+    <span class="section-eyebrow">PEER REVIEWS</span>
+    <h2 class="section-heading">Apparently, They Like Us</h2>
+  </div>
+
+  <div class="testimonials-body-bg" id="testimonialDeck" title="Click top or bottom half to flip cards">
+    <div class="testimonial-list">
+      {% for item in testimonials %}
+        <article class="testimonial-item" data-index="{{ loop.index0 }}">
+          <div class="testimonial-card">
+            <div class="testimonial-card-top">
+              <div class="testimonial-avatar" style="background: {{ item.accent }};">{{ item.initials }}</div>
+              <div>
+                <div class="testimonial-pfp-name">{{ item.name }}</div>
+                <div class="testimonial-pfp-designation">{{ item.role }}</div>
+              </div>
+            </div>
+            <h3 class="testimonial-heading">{{ item.heading }}</h3>
+            <p class="testimonial-card-para">{{ item.quote }}</p>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+
+    <div class="side-bar" id="testimonialTicks" aria-hidden="true"></div>
+
+    <div class="nav-arrow" id="testimonialCursorArrow" aria-hidden="true">
+      <svg width="15" height="18" viewBox="0 0 15 18" fill="none">
+        <path d="M7.17285 16.1729L7.17285 1.17285M1.17285 6.79785L7.17285 1.17285L13.1729 6.79785" stroke="#F8EEE8" stroke-width="2.34564" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </div>
+    <div class="deck-hint">Click top / bottom half to shuffle cards</div>
+  </div>
+</section>
+
+<!-- SECTION 6: STICKY CAT (Oreo & Oliver) + SPEECH-BUBBLE FAQ ACCORDION -->
+<section class="section-faq">
+  <div class="faq-left">
+    <div>
+      <div class="about-text">FREQUENTLY ASKED QUESTIONS</div>
+      <h2 class="section-heading left-align">Things You<br />Might Ask</h2>
+    </div>
+
+    <!-- Oreo & Oliver Orange & Black Vector Cat Duo -->
+    <div class="cat-svg-wrap" aria-label="Oreo and Oliver supervising the FAQ">
+      <svg class="cat-svg" viewBox="0 0 559 340" fill="none">
+        <!-- Decorative orange swoop -->
+        <path d="M24 295 C140 265 420 265 535 295" stroke="#FF5400" stroke-width="10" stroke-linecap="round" opacity="0.35"/>
+        <!-- Oliver (sleeping ginger tabby) -->
+        <ellipse cx="185" cy="242" rx="115" ry="62" fill="#FF5400"/>
+        <path d="M98 228 Q112 204 128 228 M134 214 Q150 188 166 214 M174 210 Q190 186 206 210" stroke="#000" stroke-width="6" stroke-linecap="round" opacity="0.22"/>
+        <path d="M278 265 C330 280 330 220 296 208" stroke="#FF5400" stroke-width="24" stroke-linecap="round"/>
+        <circle cx="132" cy="186" r="56" fill="#FF5400"/>
+        <polygon points="84,158 76,94 128,134" fill="#FF5400"/>
+        <polygon points="180,158 188,94 136,134" fill="#FF5400"/>
+        <polygon points="94,148 88,108 122,135" fill="#F9E2E1"/>
+        <polygon points="170,148 176,108 142,135" fill="#F9E2E1"/>
+        <path d="M104 182 Q115 173 126 182" stroke="#000" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M138 182 Q149 173 160 182" stroke="#000" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M126 196 L138 196 L132 203 Z" fill="#000"/>
+        <path d="M118 206 Q132 218 146 206" stroke="#000" stroke-width="3.5" stroke-linecap="round"/>
+        <path d="M62 186 L95 191 M58 199 L94 198 M170 191 L203 186 M170 198 L206 199" stroke="#000" stroke-width="2.5" stroke-linecap="round"/>
+        <text x="195" y="138" fill="#FF5400" font-family="Antonio, sans-serif" font-weight="700" font-size="28" class="cat-zzz">Z</text>
+        <text x="218" y="114" fill="#FF5400" font-family="Antonio, sans-serif" font-weight="700" font-size="22" class="cat-zzz-2">z</text>
+
+        <!-- Oreo (alert tuxedo sitting upright) -->
+        <ellipse cx="408" cy="240" rx="82" ry="64" fill="#000"/>
+        <ellipse cx="408" cy="252" rx="44" ry="44" fill="#FDF8F5"/>
+        <path d="M482 260 C534 252 544 194 504 176" stroke="#000" stroke-width="20" stroke-linecap="round"/>
+        <circle cx="408" cy="144" r="54" fill="#000"/>
+        <polygon points="362,118 352,56 402,94" fill="#000"/>
+        <polygon points="454,118 464,56 414,94" fill="#000"/>
+        <polygon points="371,110 364,72 396,96" fill="#F9E2E1"/>
+        <polygon points="445,110 452,72 420,96" fill="#F9E2E1"/>
+        <ellipse cx="408" cy="162" rx="30" ry="24" fill="#FDF8F5"/>
+        <circle cx="388" cy="138" r="9" fill="#FDF8F5"/>
+        <circle cx="428" cy="138" r="9" fill="#FDF8F5"/>
+        <circle cx="388" cy="138" r="4.5" fill="#000" class="cat-eye"/>
+        <circle cx="428" cy="138" r="4.5" fill="#000" class="cat-eye"/>
+        <circle cx="390" cy="136" r="1.8" fill="#FDF8F5"/>
+        <circle cx="430" cy="136" r="1.8" fill="#FDF8F5"/>
+        <path d="M402 154 L414 154 L408 161 Z" fill="#FF5400"/>
+        <path d="M396 168 Q408 178 420 168" stroke="#000" stroke-width="3" stroke-linecap="round"/>
+        <path d="M338 152 L374 158 M335 166 L372 164 M442 158 L478 152 M444 164 L481 166" stroke="#FF5400" stroke-width="2.5" stroke-linecap="round"/>
+        <!-- Tiny orange collar bow -->
+        <polygon points="390,196 408,204 390,212" fill="#FF5400"/>
+        <polygon points="426,196 408,204 426,212" fill="#FF5400"/>
+        <circle cx="408" cy="204" r="5" fill="#FDF8F5"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="faq-right" id="faqAccordion">
+    {% for q, a in faqs %}
+      <div class="faq-item {{ 'is-open' if loop.first else '' }}">
+        <button type="button" class="question-block" aria-expanded="{{ 'true' if loop.first else 'false' }}">
+          <span class="faq-ques">{{ q }}</span>
+        </button>
+        <div class="faq-block-btm">
+          <div class="answer-block">
+            <p class="faq-answer">{{ a }}</p>
+          </div>
+          <div class="faq-logo" aria-hidden="true">26</div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

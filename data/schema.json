@@ -1,0 +1,199 @@
+{
+  "database": "CUI_ExamStash_DB",
+  "dialect": "mssql",
+  "table_count": 10,
+  "table_order": [
+    "campuses",
+    "departments",
+    "courses",
+    "instructors",
+    "academic_batches",
+    "exam_types",
+    "papers",
+    "paper_files",
+    "users",
+    "download_logs"
+  ],
+  "tables": {
+    "campuses": {
+      "primary_key": "campus_id",
+      "identity": true,
+      "provenance": "real+derived",
+      "column_count": 8,
+      "columns": [
+        "campus_id",
+        "campus_code",
+        "campus_name",
+        "city",
+        "province",
+        "region",
+        "website_url",
+        "is_active"
+      ],
+      "row_count": 8
+    },
+    "departments": {
+      "primary_key": "dept_id",
+      "identity": true,
+      "provenance": "derived+sample",
+      "column_count": 8,
+      "columns": [
+        "dept_id",
+        "dept_code",
+        "dept_name",
+        "faculty_name",
+        "primary_campus_id",
+        "head_name",
+        "office_room",
+        "created_at"
+      ],
+      "row_count": 26
+    },
+    "courses": {
+      "primary_key": "course_id",
+      "identity": true,
+      "provenance": "real+derived",
+      "column_count": 8,
+      "columns": [
+        "course_id",
+        "course_code",
+        "course_title",
+        "acronym",
+        "dept_id",
+        "credit_hours",
+        "course_level",
+        "prerequisite_course_id"
+      ],
+      "row_count": 241
+    },
+    "instructors": {
+      "primary_key": "instructor_id",
+      "identity": true,
+      "provenance": "real+derived+sample",
+      "column_count": 9,
+      "columns": [
+        "instructor_id",
+        "honorific",
+        "full_name",
+        "clean_name",
+        "primary_campus_id",
+        "dept_id",
+        "designation",
+        "email",
+        "supervisor_id"
+      ],
+      "row_count": 452
+    },
+    "academic_batches": {
+      "primary_key": "batch_id",
+      "identity": true,
+      "provenance": "real+derived",
+      "column_count": 8,
+      "columns": [
+        "batch_id",
+        "batch_code",
+        "term_name",
+        "academic_year",
+        "term_order",
+        "start_date",
+        "end_date",
+        "is_current"
+      ],
+      "row_count": 23
+    },
+    "exam_types": {
+      "primary_key": "exam_type_id",
+      "identity": true,
+      "provenance": "real+sample",
+      "column_count": 8,
+      "columns": [
+        "exam_type_id",
+        "exam_type",
+        "exam_category",
+        "display_label",
+        "weightage_pct",
+        "duration_mins",
+        "total_marks",
+        "description"
+      ],
+      "row_count": 6
+    },
+    "papers": {
+      "primary_key": "paper_id",
+      "identity": false,
+      "provenance": "real",
+      "column_count": 11,
+      "columns": [
+        "paper_id",
+        "course_id",
+        "instructor_id",
+        "campus_id",
+        "batch_id",
+        "exam_type_id",
+        "variant",
+        "paper_title",
+        "uploaded_at",
+        "availability_status",
+        "source_system"
+      ],
+      "row_count": 1184
+    },
+    "paper_files": {
+      "primary_key": "file_id",
+      "identity": true,
+      "provenance": "derived+live_cache",
+      "column_count": 14,
+      "columns": [
+        "file_id",
+        "paper_id",
+        "file_name",
+        "storage_path",
+        "view_url",
+        "download_url",
+        "gdrive_file_id",
+        "gdrive_view_url",
+        "gdrive_download_url",
+        "mime_type",
+        "file_size_bytes",
+        "checksum_sha256",
+        "watermark_stripped",
+        "cached_at"
+      ],
+      "row_count": 1184
+    },
+    "users": {
+      "primary_key": "user_id",
+      "identity": true,
+      "provenance": "sample",
+      "column_count": 8,
+      "columns": [
+        "user_id",
+        "username",
+        "full_name",
+        "email",
+        "role_name",
+        "campus_id",
+        "is_active",
+        "created_at"
+      ],
+      "row_count": 16
+    },
+    "download_logs": {
+      "primary_key": "log_id",
+      "identity": true,
+      "provenance": "sample",
+      "column_count": 8,
+      "columns": [
+        "log_id",
+        "paper_id",
+        "user_id",
+        "action_type",
+        "export_format",
+        "status",
+        "client_ip",
+        "logged_at"
+      ],
+      "row_count": 80
+    }
+  }
+}

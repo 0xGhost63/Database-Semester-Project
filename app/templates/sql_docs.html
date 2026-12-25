@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}T-SQL Scripts{% endblock %}
+
+{% block content %}
+<div class="inner-hero">
+  <div>
+    <div class="eyebrow-row">
+      <span class="tilted-pill is-orange">sql/*.sql</span>
+      <span class="tilted-pill is-black">SSMS &amp; Azure Data Studio Ready</span>
+    </div>
+    <h1 class="section-heading left-align">T-SQL Deliverables</h1>
+    <p class="lead-copy">Every operational script begins with <code>USE [CUI_ExamStash_DB];</code>, uses zero MySQL/SQLite leaks, and contains zero executable <code>DROP</code> or <code>TRUNCATE</code> statements.</p>
+  </div>
+  <a href="{{ url_for('sql_docs.download_sql', filename='full_project_runnable.sql') }}" class="cta-btn">
+    <span class="cta-text">Full Runnable SQL</span>
+    <span class="cta-btn-arrow" aria-hidden="true">&#8595;</span>
+    <span class="cta-btn-fill-hover" aria-hidden="true"></span>
+  </a>
+</div>
+
+<div class="sql-files-grid">
+  {% for f in files %}
+    <a href="{{ url_for('sql_docs.sql_page', file=f.name) }}" class="sql-file-card {{ 'is-active' if active_name == f.name else '' }} {{ 'is-danger' if f.is_danger else '' }}">
+      <div class="sql-file-top">
+        <span class="sql-file-title">{{ f.title }}</span>
+        <span class="sql-file-size">{{ f.size_kb }} KB</span>
+      </div>
+      <div class="sql-file-desc">{{ f.desc }}</div>
+    </a>
+  {% endfor %}
+</div>
+
+<section class="surface-card">
+  <div class="card-head-row">
+    <div>
+      <span class="tilted-pill is-black is-inline">PREVIEW</span>
+      <h2 class="card-heading">sql/{{ active_name }}</h2>
+    </div>
+    <div class="row-actions">
+      <button type="button" class="btn-outline" data-copy-target="activeSqlCode">Copy SQL</button>
+      <a href="{{ url_for('sql_docs.download_sql', filename=active_name) }}" class="btn-outline">Download</a>
+    </div>
+  </div>
+  <pre class="sql-pre sql-pre-tall" id="activeSqlCode">{{ content }}</pre>
+</section>
+{% endblock %}

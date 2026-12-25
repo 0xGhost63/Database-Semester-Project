@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}{{ cfg.title }}{% endblock %}
+
+{% block content %}
+<div class="inner-hero">
+  <div>
+    <div class="eyebrow-row">
+      <span class="tilted-pill is-orange">dbo.{{ cfg.table }}</span>
+      <span class="tilted-pill is-black">{{ total }} rows</span>
+      <span class="prov-badge">{{ cfg.provenance }}</span>
+    </div>
+    <h1 class="section-heading left-align">{{ cfg.title }}</h1>
+    <p class="lead-copy">{{ cfg.note }}</p>
+  </div>
+
+  <a href="{{ url_for('tables.add_table_row', slug=cfg.slug) }}" class="cta-btn">
+    <span class="cta-text">Add Record</span>
+    <span class="cta-btn-arrow" aria-hidden="true">+</span>
+    <span class="cta-btn-fill-hover" aria-hidden="true"></span>
+  </a>
+</div>
+
+<div class="toolbar">
+  <form method="get" action="{{ url_for('tables.list_table', slug=cfg.slug) }}" class="search-form">
+    <input type="search" name="q" value="{{ search }}" class="search-input" placeholder="Search {{ cfg.title.lower() }}..." />
+    <button type="submit" class="btn-outline">Filter</button>
+    {% if search %}
+      <a href="{{ url_for('tables.list_table', slug=cfg.slug) }}" class="btn-outline">Clear</a>
+    {% endif %}
+  </form>
+
+  <div class="page-summary">
+    Page <strong>{{ page }}</strong> of <strong>{{ total_pages }}</strong> &middot; Showing {{ rows|length }} of {{ total }}
+  </div>
+</div>
+
+<div class="table-scroll">
+  <table class="data-table">
+    <thead>
+      <tr>
+        {% for col in display_columns %}
+          <th>{{ col.label }}</th>
+        {% endfor %}
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          {% for col in display_columns %}
+            {% set val = row.get(col.key) %}
+            <td>
+              {% if val is none %}
+                <span class="null-chip">NULL</span>
+              {% elif col.key in ('view_url', 'download_url') %}
+                <a href="{{ val }}" target="_blank" rel="noopener" class="raw-url-link">{{ val }}</a>
+              {% else %}
+                {{ val }}
+              {% endif %}
+            </td>
+          {% endfor %}
+          <td>
+            <div class="row-actions">
+              <a href="{{ url_for('tables.edit_table_row', slug=cfg.slug, record_id=row[cfg.pk]) }}" class="btn-mini">Edit</a>
+              <form method="post" action="{{ url_for('tables.delete_table_row', slug=cfg.slug, record_id=row[cfg.pk]) }}" data-confirm-delete>
+                <button type="submit" class="btn-mini btn-danger">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+      {% else %}
+        <tr>
+          <td colspan="{{ display_columns|length + 1 }}" class="empty-cell">No matching records found.</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if total_pages > 1 %}
+  <div class="pagination-row">
+    {% if page > 1 %}
+      <a href="{{ url_for('tables.list_table', slug=cfg.slug, q=search, page=page-1) }}" class="btn-outline">&larr; Previous</a>
+    {% endif %}
+    <span class="page-chip">{{ page }} / {{ total_pages }}</span>
+    {% if page < total_pages %}
+      <a href="{{ url_for('tables.list_table', slug=cfg.slug, q=search, page=page+1) }}" class="btn-outline">Next &rarr;</a>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

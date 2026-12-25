@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}All 5 Joins{% endblock %}
+
+{% block content %}
+<div class="inner-hero">
+  <div>
+    <div class="eyebrow-row">
+      <span class="tilted-pill is-orange">Req #5</span>
+      <span class="tilted-pill is-black">9 Native T-SQL Queries</span>
+    </div>
+    <h1 class="section-heading left-align">All 5 SQL Joins</h1>
+    <p class="lead-copy">INNER, LEFT (×2), RIGHT (×2), SELF (×2), and native FULL OUTER (×2), showcasing real unmatched rows like <strong>CUI Abbottabad</strong>, <strong>ARC101</strong>, guest <code>NULL</code> logs, and supervisor hierarchies.</p>
+  </div>
+  <a href="{{ url_for('sql_docs.download_sql', filename='04_joins.sql') }}" class="cta-btn">
+    <span class="cta-text">Download SQL</span>
+    <span class="cta-btn-arrow" aria-hidden="true">&#8595;</span>
+    <span class="cta-btn-fill-hover" aria-hidden="true"></span>
+  </a>
+</div>
+
+<div class="jump-pills">
+  {% for section in sections %}
+    <a href="#{{ section.marker }}" class="jump-pill">{{ section.badge }} · {{ section.heading }}</a>
+  {% endfor %}
+</div>
+
+{% for section in sections %}
+  <section class="surface-card" id="{{ section.marker }}">
+    <div class="card-head-row">
+      <div>
+        <span class="tilted-pill is-orange is-inline">{{ section.badge }}</span>
+        <h2 class="card-heading">{{ section.heading }}</h2>
+        <p class="lead-copy compact">{{ section.description }}</p>
+      </div>
+      <span class="row-count-chip">{{ section.row_count }} rows</span>
+    </div>
+
+    {% if section.sql %}
+      <details class="sql-toggle">
+        <summary>View T-SQL Query</summary>
+        <div class="code-box-wrap">
+          <button type="button" class="copy-btn" data-copy-target="sql-{{ section.marker }}">Copy</button>
+          <pre class="sql-pre" id="sql-{{ section.marker }}">{{ section.sql }}</pre>
+        </div>
+      </details>
+    {% endif %}
+
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            {% for col in section.columns %}
+              <th>{{ col }}</th>
+            {% else %}
+              <th>Result</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in section.rows %}
+            <tr>
+              {% for col in section.columns %}
+                {% set val = row.get(col) %}
+                <td>
+                  {% if val is none %}
+                    <span class="null-chip">NULL</span>
+                  {% else %}
+                    {{ val }}
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="{{ section.columns|length or 1 }}" class="empty-cell">No rows returned.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endfor %}
+{% endblock %}

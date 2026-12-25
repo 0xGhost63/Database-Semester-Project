@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}CUI ExamStash{% endblock %} | MS SQL Server DB Lab</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}" />
+  <link rel="shortcut icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}" />
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/favicon.svg') }}" />
+  <link rel="preconnect" href="https://cdn.prod.website-files.com" crossorigin="anonymous" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Antonio:wght@400;700&family=Barlow+Condensed:wght@500;700&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body class="vault-body" data-page="{{ request.endpoint or 'main.index' }}">
+
+  <!-- Two26-Inspired Diagonal S-Curve Preloader (runs once per session) -->
+  <div class="loader" id="vaultLoader" aria-hidden="true">
+    <svg class="loader-bg-svg" viewBox="0 0 1500 1093" preserveAspectRatio="xMidYMid slice" fill="none">
+      <path class="loader-wipe-orange" d="M1500 0C687.437 32.0206 767.477 1069.1 0 1093" stroke="#FF5400" stroke-width="3000" stroke-linecap="round" />
+      <path class="loader-wipe-pink" d="M0 0C812.563 32.0206 732.523 1069.1 1500 1093" stroke="#F9E2E1" stroke-width="3000" stroke-linecap="round" />
+    </svg>
+    <div class="loader-center">
+      <div class="loader-wordmark">
+        <span class="loader-char">S</span>
+        <span class="loader-char">T</span>
+        <span class="loader-char">A</span>
+        <span class="loader-char">S</span>
+        <span class="loader-char">H</span>
+        <span class="loader-badge">26</span>
+      </div>
+      <div class="loader-sub">CUI EXAMSTASH DB &middot; PURE T-SQL</div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Contact / API Info Modal (Exact Two26 Orange Scribble Wipe) -->
+  <div class="contact-page" id="contactModal" role="dialog" aria-modal="true" aria-labelledby="contactModalTitle">
+    <svg class="contact-wipe-svg" viewBox="0 0 998 901" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">
+      <path class="contact-wipe-path" d="M372.5 886C372.5 886 879.181 886 855 766.5C801.982 504.5 19.5 1042.52 19.5 646.5C19.5 316.5 952.535 583.56 978 318.5C1000 89.5 193.6 431.263 111 221C34.6544 26.6589 565 19 565 19" stroke="#FF5400" stroke-width="0" stroke-linecap="round" />
+    </svg>
+
+    <div class="contact-navbar">
+      <div class="contact-logo">STASH <span>26</span></div>
+      <button type="button" class="close-btn" id="closeContactBtn" aria-label="Close modal">
+        <svg width="10" height="10" viewBox="0 0 8 8" fill="none" aria-hidden="true">
+          <path d="M6.86328 0.5L0.499281 6.864M6.86328 6.864L0.499281 0.5" stroke="#000" stroke-width="1.3" stroke-linecap="round" />
+        </svg>
+        <span>Close</span>
+      </button>
+    </div>
+
+    <div class="contact-content">
+      <div class="contact-left">
+        <h2 class="contact-heading" id="contactModalTitle">
+          <span class="contact-line"><span>want to</span></span>
+          <span class="contact-line"><span>query</span></span>
+          <span class="contact-line shift-left"><span>our real</span></span>
+          <span class="contact-line shift-right"><span>stash?</span></span>
+        </h2>
+        <p class="contact-para">or just say meow to Oreo &amp; Oliver!</p>
+      </div>
+
+      <div class="contact-right">
+        <div class="contact-info-block">
+          <div class="email-heading">Target Database</div>
+          <div class="email-link kinetic-link">CUI_ExamStash_DB</div>
+          <div class="contact-mini-note">MS SQL Server (T-SQL) &middot; 10 Tables &middot; {{ total_records }} Total Rows</div>
+        </div>
+        <div class="contact-info-block">
+          <div class="email-heading">Live Source API</div>
+          <a href="{{ vault_api_url }}/api/db/schema" target="_blank" rel="noopener" class="email-link kinetic-link">{{ vault_api_url }}</a>
+          <div class="contact-mini-note">/api/db/schema &middot; /api/db/all &middot; /api/db/export?format=sql</div>
+        </div>
+        <div class="contact-info-block">
+          <div class="email-heading">Safety Policy</div>
+          <div class="contact-mini-note">All DROP &amp; TRUNCATE statements are strictly isolated &amp; commented out in <code>sql/07_drop_DO_NOT_EXECUTE.sql</code>.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="contact-cats-corner" aria-hidden="true">
+      <svg viewBox="0 0 260 120" fill="none" class="corner-cat-svg">
+        <!-- Oreo (tuxedo) -->
+        <ellipse cx="75" cy="88" rx="44" ry="26" fill="#000"/>
+        <circle cx="75" cy="52" r="26" fill="#000"/>
+        <polygon points="52,38 48,12 70,30" fill="#000"/>
+        <polygon points="98,38 102,12 80,30" fill="#000"/>
+        <polygon points="55,34 53,19 67,30" fill="#F9E2E1"/>
+        <polygon points="95,34 97,19 83,30" fill="#F9E2E1"/>
+        <ellipse cx="75" cy="60" rx="14" ry="11" fill="#FDF8F5"/>
+        <circle cx="65" cy="48" r="4" fill="#FDF8F5"/>
+        <circle cx="85" cy="48" r="4" fill="#FDF8F5"/>
+        <circle cx="65" cy="48" r="2" fill="#000"/>
+        <circle cx="85" cy="48" r="2" fill="#000"/>
+        <path d="M72 56 L78 56 L75 59 Z" fill="#FF5400"/>
+        <!-- Oliver (cream/blush) -->
+        <ellipse cx="182" cy="88" rx="42" ry="24" fill="#F8EEE8"/>
+        <circle cx="182" cy="56" r="24" fill="#F8EEE8"/>
+        <polygon points="160,42 156,16 177,34" fill="#F8EEE8"/>
+        <polygon points="204,42 208,16 187,34" fill="#F8EEE8"/>
+        <polygon points="163,39 161,23 174,34" fill="#FF5400"/>
+        <polygon points="201,39 203,23 190,34" fill="#FF5400"/>
+        <path d="M168 52 Q173 48 178 52" stroke="#000" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M186 52 Q191 48 196 52" stroke="#000" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M179 59 L185 59 L182 62 Z" fill="#FF5400"/>
+        <path d="M176 65 Q182 70 188 65" stroke="#000" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <div class="contact-social-row">
+      <a href="{{ url_for('sql_docs.download_sql', filename='full_project_runnable.sql') }}" class="contact-social">
+        <span>Download Runnable SQL</span>
+      </a>
+      <a href="{{ url_for('operations.operations_page') }}" class="contact-social">
+        <span>Open DDL / DML Ops</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+  <div class="layout-shell" id="layoutShell">
+    <!-- Persistent Left Sidebar (All 10 Tables Always Visible!) -->
+    <aside class="sidebar" id="appSidebar" aria-label="Database navigation">
+      <div class="sidebar-head">
+        <a href="{{ url_for('main.index') }}" class="brand-mark" aria-label="CUI ExamStash Home">
+          <span class="brand-mark-top">STASH</span>
+          <span class="brand-mark-sub">CUI &middot; DB LAB</span>
+        </a>
+        <div class="sidebar-cat-peeker" title="Oreo & Oliver are watching your JOINs">
+          <svg viewBox="0 0 64 46" fill="none" aria-hidden="true">
+            <path d="M10 44 C10 24 14 14 20 14 L22 4 L30 14 L34 14 L42 4 L44 14 C50 14 54 24 54 44 Z" fill="#FF5400"/>
+            <path d="M22 13 L23 8 L28 13 Z" fill="#F9E2E1"/>
+            <path d="M42 13 L41 8 L36 13 Z" fill="#F9E2E1"/>
+            <circle cx="25" cy="24" r="3" fill="#000"/>
+            <circle cx="39" cy="24" r="3" fill="#000"/>
+            <circle cx="26" cy="23" r="1" fill="#FDF8F5"/>
+            <circle cx="40" cy="23" r="1" fill="#FDF8F5"/>
+            <path d="M30 29 L34 29 L32 32 Z" fill="#000"/>
+            <path d="M12 28 L20 29 M11 33 L19 32 M44 29 L52 28 M45 32 L53 33" stroke="#000" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <nav class="nav-group" aria-label="Lab Modules">
+        <div class="nav-group-label">Lab Modules</div>
+        {% set overview_links = [
+          ('main.index', 'Home Showcase'),
+          ('joins.joins_page', 'All 5 Joins'),
+          ('views.views_page', 'Views & Indexes'),
+          ('operations.operations_page', 'DDL / DML Ops'),
+          ('sql_docs.sql_page', 'T-SQL Scripts'),
+        ] %}
+        {% for ep, label in overview_links %}
+          <a href="{{ url_for(ep) }}" class="navbar-link-btn {{ 'is-active' if request.endpoint == ep else '' }}">
+            <span class="navlink-text">{{ label }}</span>
+            <span class="stroke-fill" aria-hidden="true">
+              <svg viewBox="0 0 75 36" preserveAspectRatio="none" fill="none">
+                <path class="scribble-path" d="M0 21.5571C0 21.5571 6.56744 2.8501 15.4762 4.44988C25.7691 6.2982 5.66141 21.3471 12.5002 29.1915C22.9246 41.1486 29.3907 -7.93025 42.4603 1.12139C53.3211 8.6432 27.1823 26.7575 37.6982 34.7461C50.754 44.6641 58.0718 -7.92618 67.2619 5.59531C72.4564 13.2381 57.9637 30.3713 67.2619 30.3713C70.8333 30.3713 75 19.753 75 19.753" stroke="currentColor" stroke-width="0" stroke-linecap="round" />
+              </svg>
+            </span>
+          </a>
+        {% endfor %}
+      </nav>
+
+      <nav class="nav-group" aria-label="All 10 Database Tables">
+        <div class="nav-group-label">
+          <span>Tables (10)</span>
+          <span class="nav-count-total">{{ total_records }}</span>
+        </div>
+        {% for tbl in all_tables %}
+          <a href="{{ url_for('tables.list_table', slug=tbl.slug) }}"
+             class="navbar-link-btn table-link-btn {{ 'is-active' if request.view_args and request.view_args.get('slug') == tbl.slug else '' }}">
+            <span class="navlink-text">
+              <span class="table-dot" style="background: {{ tbl.brush_color }};"></span>
+              {{ tbl.title }}
+            </span>
+            <span class="table-count-pill">{{ tbl.total }}</span>
+            <span class="stroke-fill" aria-hidden="true">
+              <svg viewBox="0 0 75 36" preserveAspectRatio="none" fill="none">
+                <path class="scribble-path" d="M0 21.5571C0 21.5571 6.56744 2.8501 15.4762 4.44988C25.7691 6.2982 5.66141 21.3471 12.5002 29.1915C22.9246 41.1486 29.3907 -7.93025 42.4603 1.12139C53.3211 8.6432 27.1823 26.7575 37.6982 34.7461C50.754 44.6641 58.0718 -7.92618 67.2619 5.59531C72.4564 13.2381 57.9637 30.3713 67.2619 30.3713C70.8333 30.3713 75 19.753 75 19.753" stroke="currentColor" stroke-width="0" stroke-linecap="round" />
+              </svg>
+            </span>
+          </a>
+        {% endfor %}
+      </nav>
+
+      <div class="sidebar-footer-card">
+        <div class="db-pill {{ 'is-live' if db_info.connected else 'is-cache' }}">
+          <span class="status-dot"></span>
+          <span>{{ db_info.label }}</span>
+        </div>
+        <button type="button" class="btn-drop-mini" data-drop-trigger>
+          DROP DB?
+        </button>
+      </div>
+      <div class="sidebar-resizer" id="sidebarResizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" title="Drag to resize sidebar (double-click to reset)"></div>
+    </aside>
+
+    <!-- Right Main Scroll Area -->
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="two26-nav-toggle-btn" id="mobileMenuBtn" aria-label="Toggle sidebar" aria-expanded="true" title="Fold / unfold sidebar">
+            <span class="hamburger-lines" aria-hidden="true">
+              <span></span>
+              <span></span>
+              <span></span>
+            </span>
+          </button>
+          <span class="topbar-meta">
+            <strong>CUI_ExamStash_DB</strong> &middot; MS SQL Server (T-SQL)
+          </span>
+        </div>
+
+        <div class="topbar-right">
+          <span class="topbar-timing">10 Tables<br />{{ total_records }} Rows</span>
+          <button type="button" class="cta-btn" data-contact-trigger>
+            <span class="cta-text">Stash Info</span>
+            <span class="cta-btn-arrow" aria-hidden="true">
+              <svg class="svg-arrow-cta" width="10" height="10" viewBox="0 0 10 10" fill="none">
+                <path d="M1.46439 8.53621L8.53546 1.46515M3.05538 1.28837L8.53546 1.46515L8.71223 6.94522" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <span class="cta-btn-fill-hover" aria-hidden="true"></span>
+          </button>
+        </div>
+      </header>
+
+      <main class="page-content {% if request.endpoint == 'main.index' %}is-home{% endif %}">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-list" role="status">
+              {% for category, message in messages %}
+                <div class="flash {{ category }}">{{ message }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </main>
+
+      <!-- Full-impact Two26 Orange Footer with Wolff Olins Elastic Wordmark -->
+      <footer class="footer">
+        <div class="footer-overlay-bg" aria-hidden="true">
+          <img class="footer-texture" src="https://cdn.prod.website-files.com/6aaad679fdb9d914f7f52049/6aaad679fdb9d914f7f52067_footer-texture.svg" alt="" loading="lazy" />
+          <div class="footer-overlay"></div>
+        </div>
+
+        <div class="footer-wrapper">
+          <div class="footer-top">
+            <div class="footer-top-left">
+              <h2 class="footer-heading">Okay, that’s enough querying</h2>
+              <button type="button" class="cta-btn is-inverted" data-contact-trigger>
+                <span class="cta-text">API &amp; Schema</span>
+                <span class="cta-btn-arrow" aria-hidden="true">
+                  <svg class="svg-arrow-cta" width="10" height="10" viewBox="0 0 10 10" fill="none">
+                    <path d="M1.46439 8.53621L8.53546 1.46515M3.05538 1.28837L8.53546 1.46515L8.71223 6.94522" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+                <span class="cta-btn-fill-hover" aria-hidden="true"></span>
+              </button>
+              <div class="footer-links-block">
+                <div class="footer-link-header">Source Endpoint</div>
+                <a href="{{ vault_api_url }}/api/db/schema" target="_blank" rel="noopener" class="footer-link kinetic-link">{{ vault_api_url }}</a>
+              </div>
+            </div>
+
+            <div class="footer-top-right">
+              <div class="footer-col">
+                <div class="footer-link-header">Lab Suite</div>
+                <a href="{{ url_for('joins.joins_page') }}" class="footer-link kinetic-link">All 5 Joins</a>
+                <a href="{{ url_for('views.views_page') }}" class="footer-link kinetic-link">Views &amp; Indexes</a>
+                <a href="{{ url_for('operations.operations_page') }}" class="footer-link kinetic-link">DDL / DML Ops</a>
+                <a href="{{ url_for('sql_docs.sql_page') }}" class="footer-link kinetic-link">T-SQL Scripts</a>
+              </div>
+              <div class="footer-col">
+                <div class="footer-link-header">Deliverables</div>
+                <a href="{{ url_for('sql_docs.download_sql', filename='full_project_runnable.sql') }}" class="footer-link kinetic-link">
+                  Runnable SQL
+                  <svg width="8" height="8" viewBox="0 0 8 8" fill="none"><path d="M0.48418 7.50615L7.33428 0.656055M2.02545 0.484802L7.33428 0.656055L7.50553 5.96488" stroke="white" stroke-width="0.96875"/></svg>
+                </a>
+                <a href="{{ url_for('sql_docs.download_sql', filename='04_joins.sql') }}" class="footer-link kinetic-link">
+                  04_joins.sql
+                  <svg width="8" height="8" viewBox="0 0 8 8" fill="none"><path d="M0.48418 7.50615L7.33428 0.656055M2.02545 0.484802L7.33428 0.656055L7.50553 5.96488" stroke="white" stroke-width="0.96875"/></svg>
+                </a>
+                <button type="button" class="footer-link-btn" data-drop-trigger>
+                  Test DROP Alert
+                </button>
+              </div>
+              <div class="footer-col">
+                <div class="footer-link-header">Team GitHub</div>
+                {% for gh in ['0xGhost63', 'x-AR2', 'hamza486245-art', 'asad031-031'] %}
+                  <a href="https://github.com/{{ gh }}" target="_blank" rel="noopener" class="footer-link kinetic-link">
+                    {{ gh }}
+                    <svg width="8" height="8" viewBox="0 0 8 8" fill="none"><path d="M0.48418 7.50615L7.33428 0.656055M2.02545 0.484802L7.33428 0.656055L7.50553 5.96488" stroke="white" stroke-width="0.96875"/></svg>
+                  </a>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+
+          <div class="footer-btm" id="footerElastic">
+            <div class="footer-rights-row">
+              <span class="footer-rights-text">&copy; 2026 CUI ExamStash DB Lab &middot; Oreo &amp; Oliver Approved</span>
+              <span class="footer-rights-text">Pure Microsoft SQL Server (T-SQL) &middot; Zero Executable DROPs</span>
+            </div>
+            <div class="footer-wordmark-svg">STASH 26</div>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- GSAP 3.15.0 + Plugins (Exact CDNs from design.md) -->
+  <script src="https://cdn.prod.website-files.com/gsap/3.15.0/gsap.min.js" defer></script>
+  <script src="https://cdn.prod.website-files.com/gsap/3.15.0/SplitText.min.js" defer></script>
+  <script src="https://cdn.prod.website-files.com/gsap/3.15.0/ScrollTrigger.min.js" defer></script>
+  <script src="https://cdn.prod.website-files.com/gsap/3.15.0/DrawSVGPlugin.min.js" defer></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>

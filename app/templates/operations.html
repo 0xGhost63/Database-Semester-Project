@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}DDL & DML Operations{% endblock %}
+
+{% block content %}
+<div class="inner-hero">
+  <div>
+    <div class="eyebrow-row">
+      <span class="tilted-pill is-orange">Req #4 · #7 · #8</span>
+      <span class="tilted-pill is-black">ADD · UPDATE · VIEW · SAFE DROP</span>
+    </div>
+    <h1 class="section-heading left-align">DDL &amp; DML Operations</h1>
+    <p class="lead-copy">Add columns, jump to update records, inspect any table, or poke the strictly guarded DROP button below.</p>
+  </div>
+  <a href="{{ url_for('sql_docs.download_sql', filename='03_ddl_dml_operations.sql') }}" class="cta-btn">
+    <span class="cta-text">03_ddl_dml.sql</span>
+    <span class="cta-btn-arrow" aria-hidden="true">&#8595;</span>
+    <span class="cta-btn-fill-hover" aria-hidden="true"></span>
+  </a>
+</div>
+
+<section class="surface-card">
+  <span class="tilted-pill is-orange is-inline">ALTER TABLE · ADD</span>
+  <h2 class="card-heading">Add Column</h2>
+  <p class="lead-copy compact">Adds a nullable column to any of the 10 tables (runs live <code>ALTER TABLE</code> on MS SQL Server, or simulates cleanly in snapshot mode).</p>
+
+  <form method="post" action="{{ url_for('operations.add_column') }}">
+    <div class="form-grid">
+      <div class="form-field">
+        <label for="add-table">Target Table</label>
+        <select id="add-table" name="table_name" required>
+          <option value="">Select a table</option>
+          {% for tbl in tables %}
+            <option value="{{ tbl.table }}">dbo.{{ tbl.table }} ({{ tbl.title }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="add-column-name">Column Name</label>
+        <input id="add-column-name" name="column_name" type="text" required placeholder="e.g. download_count" />
+      </div>
+      <div class="form-field">
+        <label for="add-data-type">T-SQL Data Type</label>
+        <select id="add-data-type" name="data_type" required>
+          {% for sql_type, label in column_types.items() %}
+            <option value="{{ sql_type }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="cta-btn">
+        <span class="cta-text">Execute ADD</span>
+        <span class="cta-btn-arrow" aria-hidden="true">+</span>
+        <span class="cta-btn-fill-hover" aria-hidden="true"></span>
+      </button>
+    </div>
+  </form>
+</section>
+
+<section class="surface-card">
+  <span class="tilted-pill is-black is-inline">DML · UPDATE</span>
+  <h2 class="card-heading">Update Existing Rows</h2>
+  <p class="lead-copy compact">Pick any table below to browse and edit rows directly.</p>
+  <div class="jump-pills">
+    {% for tbl in tables %}
+      <a href="{{ url_for('tables.list_table', slug=tbl.slug) }}" class="jump-pill">{{ tbl.title }}</a>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="surface-card">
+  <span class="tilted-pill is-orange is-inline">SELECT · VIEW</span>
+  <h2 class="card-heading">Quick Table Viewer</h2>
+  <p class="lead-copy compact">Inspect the first 30 rows of any table right here.</p>
+  <form method="get" action="{{ url_for('operations.operations_page') }}" class="search-form" style="margin-bottom:1.25em;">
+    <select name="view_table" class="search-input" required>
+      <option value="">Select a table</option>
+      {% for tbl in tables %}
+        <option value="{{ tbl.table }}" {{ 'selected' if selected_table == tbl.table else '' }}>dbo.{{ tbl.table }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="cta-btn">
+      <span class="cta-text">Show Rows</span>
+      <span class="cta-btn-arrow" aria-hidden="true">&#8594;</span>
+      <span class="cta-btn-fill-hover" aria-hidden="true"></span>
+    </button>
+  </form>
+
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          {% if view_columns %}
+            {% for col in view_columns %}
+              <th>{{ col }}</th>
+            {% endfor %}
+          {% else %}
+            <th>Result</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in view_rows %}
+          <tr>
+            {% for col in view_columns %}
+              {% set val = row.get(col) %}
+              <td>
+                {% if val is none %}
+                  <span class="null-chip">NULL</span>
+                {% elif col in ('view_url', 'download_url') %}
+                  <a href="{{ val }}" target="_blank" rel="noopener" class="raw-url-link">{{ val }}</a>
+                {% else %}
+                  {{ val }}
+                {% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="{{ view_columns|length or 1 }}" class="empty-cell">Select a table above and click Show Rows.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="surface-card danger-card">
+  <div class="card-head-row">
+    <div>
+      <span class="tilted-pill is-danger is-inline">NEVER EXECUTED</span>
+      <h2 class="card-heading" style="color:#b42318;">DROP Operation</h2>
+      <p class="lead-copy compact">Per DB Lab Requirement #4, all <code>DROP</code> &amp; <code>TRUNCATE</code> statements are strictly commented out inside <code>sql/07_drop_DO_NOT_EXECUTE.sql</code>.</p>
+    </div>
+    <svg viewBox="0 0 80 60" width="70" fill="none" aria-hidden="true">
+      <ellipse cx="40" cy="40" rx="22" ry="16" fill="#000"/>
+      <circle cx="40" cy="24" r="15" fill="#000"/>
+      <polygon points="27,16 24,3 35,12" fill="#000"/>
+      <polygon points="53,16 56,3 45,12" fill="#000"/>
+      <circle cx="34" cy="22" r="3.5" fill="#FF5400"/>
+      <circle cx="46" cy="22" r="3.5" fill="#FF5400"/>
+      <path d="M36 30 L44 30" stroke="#FDF8F5" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <div class="form-actions">
+    <button type="button" class="btn-drop-big" data-drop-trigger>
+      DROP TABLE / DATABASE
+    </button>
+    <a href="{{ url_for('sql_docs.sql_page', file='07_drop_DO_NOT_EXECUTE.sql') }}" class="btn-outline">
+      View Commented Script
+    </a>
+  </div>
+</section>
+{% endblock %}
