@@ -53,6 +53,7 @@ html, body {
   font-size: var(--size-font);
   line-height: 1.45;
   overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body.modal-open {
@@ -2587,22 +2588,32 @@ table.data-table tbody tr:hover {
 }
 
 @media screen and (max-width: 900px) {
-  .layout-shell {
-    grid-template-columns: 1fr;
+  .layout-shell,
+  .layout-shell.is-sidebar-collapsed {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .sidebar {
+  .sidebar,
+  .layout-shell.is-sidebar-collapsed .sidebar {
     position: fixed;
     top: 0;
     left: 0;
-    width: 17em;
+    height: 100dvh;
+    width: min(17.5em, 84vw);
     max-width: 84vw;
+    padding: 1.1em 0.9em 1.5em;
+    border-right: 1px solid var(--border-subtle);
+    overflow-y: auto;
+    overflow-x: hidden;
+    opacity: 1;
+    pointer-events: none;
     transform: translateX(-105%);
     transition: transform 280ms var(--ease-out);
     box-shadow: 12px 0 36px rgba(0, 0, 0, 0.16);
   }
 
-  .sidebar.is-open {
+  .sidebar.is-open,
+  .layout-shell.is-sidebar-collapsed .sidebar.is-open {
     transform: translateX(0);
     opacity: 1;
     pointer-events: auto;
@@ -2620,6 +2631,19 @@ table.data-table tbody tr:hover {
     display: none;
   }
 
+  .page-content {
+    padding: 1.35em 1.25em 2.5em;
+  }
+
+  .inner-hero {
+    padding: 1.4em 1.5em;
+  }
+
+  .search-input {
+    min-width: 12em;
+    max-width: 100%;
+  }
+
   .section-faq {
     flex-direction: column;
   }
@@ -2628,6 +2652,10 @@ table.data-table tbody tr:hover {
   .faq-right {
     width: 100%;
     position: static;
+  }
+
+  .contact-page {
+    overflow-y: auto;
   }
 
   .contact-content {
@@ -2639,8 +2667,64 @@ table.data-table tbody tr:hover {
     display: none;
   }
 
+  .footer-top-right {
+    gap: 2.25em;
+  }
+
   .table-scroll {
     -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .hero-pill,
+  .about-pill,
+  .projects-pill {
+    position: static;
+    display: inline-flex;
+    margin: 0.35em 0.2em 0;
+  }
+
+  .hero-path-svg-left {
+    left: -3em;
+    width: 8em;
+    opacity: 0.78;
+  }
+
+  .hero-path-svg-right {
+    right: -4.2em;
+    width: 11.5em;
+    opacity: 0.78;
+  }
+
+  .testimonials-body-bg {
+    padding: 2.5em 1.75em 3.75em;
+  }
+
+  .side-bar {
+    flex-direction: row;
+    right: auto;
+    left: 50%;
+    top: auto;
+    bottom: 1.5em;
+    transform: translateX(-50%);
+  }
+
+  .nav-arrow {
+    display: none;
+  }
+
+  .faq-item.is-open .question-block,
+  .answer-block {
+    width: 100%;
+  }
+
+  .faq-item.is-open .faq-block-btm {
+    max-height: 45em;
+  }
+
+  .card-heading {
+    word-break: break-word;
   }
 }
 

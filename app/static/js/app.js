@@ -167,6 +167,7 @@
         const savedCollapsed = saved === null ? true : saved === "1";
         setDesktopCollapsed(savedCollapsed, false);
       } else {
+        shell.classList.remove("is-sidebar-collapsed");
         btn.setAttribute("aria-expanded", "false");
         morphIcon(false);
       }
