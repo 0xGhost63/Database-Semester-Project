@@ -79,19 +79,6 @@ erDiagram
     users ||--o{ download_logs : "user_id"
 ```
 
-## DB Lab Requirements Checklist
-
-| Req | Requirement | Deliverable |
-| --- | --- | --- |
-| 1 | Create database and use `USE` | Every operational script starts with `USE [CUI_ExamStash_DB]; GO`. |
-| 2 | 10 tables with >= 6 attributes | All 10 tables have 8 to 14 columns with named constraints. |
-| 3 | Seed data into all 10 tables | `sql/02_seed_data.sql` and `fetch_and_seed.py` populate every table. |
-| 4 | `ADD`, `DROP` (unexecuted), `VIEW`, `UPDATE` | `sql/03_ddl_dml_operations.sql` plus commented `sql/07_drop_DO_NOT_EXECUTE.sql`. |
-| 5 | All 5 SQL joins | `sql/04_joins.sql` includes 9 native T-SQL join queries. |
-| 6 | DBMS implementation notes | Supports both SSMS/Azure Data Studio SQL execution and the Flask dashboard. |
-| 7 | DML statements | `INSERT`, analytical `SELECT` (CTEs, window functions), `UPDATE`, and demo `DELETE`. |
-| 8 | DDL statements | `CREATE DATABASE`, `CREATE TABLE`, `ALTER TABLE`, `CREATE INDEX`, and views. |
-| 9 | Indexes, views, and DCL | `sql/05_indexes_views_dcl.sql` covers 5 indexes, 4 views, and `GRANT`/`REVOKE`/`DENY`. |
 
 ## Quick Start
 
