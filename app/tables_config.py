@@ -243,7 +243,7 @@ SQL_FILES_META = [
     ("01_create_database_and_tables.sql", "01 · Schema & DB", "Creates CUI_ExamStash_DB with USE and all 10 normalized tables."),
     ("02_seed_data.sql", "02 · Seed Data", "Live API snapshot chunked <= 200 rows/batch with IDENTITY_INSERT & self-FK updates."),
     ("03_ddl_dml_operations.sql", "03 · DDL & DML", "ADD column, ALTER COLUMN, CHECK constraint, CTE UPDATE sync, demo INSERT/UPDATE/DELETE, analytics."),
-    ("04_joins.sql", "04 · All 5 Joins", "INNER, 2× LEFT, 2× RIGHT, 2× SELF (courses & instructors), and 2× native FULL OUTER JOINs."),
+    ("04_joins.sql", "04 · All 5 Joins", "INNER (Teacher → Course), LEFT (Course → Paper Count), RIGHT (Teacher → Paper Count), SELF (Course → Prerequisite), and FULL OUTER (Users ↔ Download Logs)."),
     ("05_indexes_views_dcl.sql", "05 · Indexes, Views & DCL", "5 indexes, 4 CREATE OR ALTER VIEWs, logins, users, roles, GRANT, REVOKE, DENY."),
     ("06_verify_counts.sql", "06 · Verify Counts", "Row counts for all 10 tables plus sentinel checks for unmatched join rows."),
     ("07_drop_DO_NOT_EXECUTE.sql", "07 · DROP (Commented)", "All DROP/TRUNCATE statements strictly commented out, never executed!"),

@@ -3,7 +3,7 @@ Unified dual-engine data layer for CUI_ExamStash_DB:
   1. Uses live MS SQL Server (via pyodbc) whenever connected.
   2. Seamlessly falls back to the live Vault API snapshot (data/all_tables.json)
      with an in-memory Python relational engine so all 10 tables, search,
-     pagination, 9 JOIN queries, 4 VIEWs, and DDL/DML operations work out of the box.
+     pagination, 5 JOIN queries, 4 VIEWs, and DDL/DML operations work out of the box.
 """
 
 from __future__ import annotations
@@ -349,110 +349,51 @@ def _compute_cache_joins() -> Dict[str, List[Dict[str, Any]]]:
     users_by_id = {r["user_id"]: r for r in users}
     logs = t.get("download_logs", [])
 
-    # 1. INNER JOIN (7-table)
+    # 1. INNER JOIN (Teacher -> Course)
+    seen_pairs = set()
     inner_rows = []
-    for p in sorted(papers, key=lambda x: x["paper_id"])[:50]:
-        co = courses.get(p["course_id"])
-        ins = instructors.get(p["instructor_id"])
-        ca = campuses.get(p["campus_id"])
-        ab = batches.get(p["batch_id"])
-        et = exam_types.get(p["exam_type_id"])
-        d = depts.get(co["dept_id"]) if co else None
-        if co and d and ins and ca and ab and et:
-            inner_rows.append({
-                "paper_id": p["paper_id"],
-                "course_code": co["course_code"],
-                "course_title": co["course_title"],
-                "dept_code": d["dept_code"],
-                "instructor_name": ins["full_name"],
-                "campus_name": ca["campus_name"],
-                "batch_code": ab["batch_code"],
-                "exam_type": et["display_label"],
-                "variant": p["variant"],
-                "uploaded_at": p["uploaded_at"],
-            })
-
-    # 2a. LEFT JOIN campuses -> papers
-    p_by_campus = Counter(p["campus_id"] for p in papers)
-    left_campuses = sorted(
-        [
-            {
-                "campus_code": ca["campus_code"],
-                "campus_name": ca["campus_name"],
-                "city": ca["city"],
-                "total_papers": p_by_campus.get(ca["campus_id"], 0),
-            }
-            for ca in campuses.values()
-        ],
-        key=lambda x: (x["total_papers"], x["campus_name"]),
-    )
-
-    # 2b. LEFT JOIN users -> download_logs
-    l_by_user = Counter(dl["user_id"] for dl in logs if dl["user_id"] is not None)
-    left_users = sorted(
-        [
-            {
-                "user_id": u["user_id"],
-                "username": u["username"],
-                "role_name": u["role_name"],
-                "log_count": l_by_user.get(u["user_id"], 0),
-            }
-            for u in users
-        ],
-        key=lambda x: (x["log_count"], x["user_id"]),
-    )
-
-    # 3a. RIGHT JOIN papers -> courses (showing ARC101 NULL)
-    papers_by_course: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
     for p in papers:
-        papers_by_course[p["course_id"]].append(p)
-    right_courses = []
-    for co in sorted(courses.values(), key=lambda x: x["course_code"]):
-        plist = papers_by_course.get(co["course_id"], [])
-        if not plist:
-            right_courses.append({
-                "course_code": co["course_code"],
-                "course_title": co["course_title"],
-                "paper_id": None,
-                "paper_title": None,
-                "availability_status": None,
-            })
-        elif co["course_code"] in ("ARC101", "CSC270", "CSC103"):
-            for p in plist[:6]:
-                right_courses.append({
-                    "course_code": co["course_code"],
-                    "course_title": co["course_title"],
-                    "paper_id": p["paper_id"],
-                    "paper_title": p["paper_title"],
-                    "availability_status": p["availability_status"],
-                })
+        ins = instructors.get(p["instructor_id"])
+        co = courses.get(p["course_id"])
+        if ins and co:
+            pair = (ins["full_name"], co["course_title"])
+            if pair not in seen_pairs:
+                seen_pairs.add(pair)
+                inner_rows.append({"full_name": pair[0], "course_title": pair[1]})
+    inner_rows.sort(key=lambda x: (x["full_name"], x["course_title"]))
 
-    # 3b. RIGHT JOIN users -> download_logs (guest NULL users first)
-    right_guests = sorted(
+    # 2. LEFT JOIN courses -> papers (Course -> Paper Count)
+    p_by_course = Counter(p["course_id"] for p in papers)
+    left_courses = sorted(
         [
             {
-                "log_id": dl["log_id"],
-                "username": users_by_id[dl["user_id"]]["username"] if dl["user_id"] in users_by_id else None,
-                "action_type": dl["action_type"],
-                "export_format": dl["export_format"],
-                "status": dl["status"],
-                "client_ip": dl["client_ip"],
-                "logged_at": dl["logged_at"],
+                "course_code": co["course_code"],
+                "total_papers": p_by_course.get(co["course_id"], 0),
             }
-            for dl in logs
+            for co in courses.values()
         ],
-        key=lambda x: (0 if x["username"] is None else 1, x["log_id"]),
-    )[:40]
+        key=lambda x: (x["total_papers"], x["course_code"]),
+    )
 
-    # 4a. SELF JOIN courses -> prerequisite
+    # 3. RIGHT JOIN papers -> instructors (Teacher -> Paper Count)
+    p_by_instructor = Counter(p["instructor_id"] for p in papers)
+    right_instructors = sorted(
+        [
+            {
+                "full_name": ins["full_name"],
+                "total_papers": p_by_instructor.get(ins["instructor_id"], 0),
+            }
+            for ins in instructors.values()
+        ],
+        key=lambda x: (x["total_papers"], x["full_name"]),
+    )
+
+    # 4. SELF JOIN courses -> prerequisite (Course -> Prerequisite)
     self_courses = sorted(
         [
             {
                 "course_code": c["course_code"],
-                "course_title": c["course_title"],
-                "course_level": c["course_level"],
                 "prerequisite_code": courses[c["prerequisite_course_id"]]["course_code"],
-                "prerequisite_title": courses[c["prerequisite_course_id"]]["course_title"],
             }
             for c in courses.values()
             if c.get("prerequisite_course_id") in courses
@@ -460,106 +401,36 @@ def _compute_cache_joins() -> Dict[str, List[Dict[str, Any]]]:
         key=lambda x: x["course_code"],
     )
 
-    # 4b. SELF JOIN instructors -> supervisor
-    self_instructors = sorted(
-        [
-            {
-                "instructor_id": emp["instructor_id"],
-                "instructor_name": emp["full_name"],
-                "instructor_designation": emp["designation"],
-                "supervisor_name": instructors[emp["supervisor_id"]]["full_name"],
-                "supervisor_designation": instructors[emp["supervisor_id"]]["designation"],
-            }
-            for emp in instructors.values()
-            if emp.get("supervisor_id") in instructors
-        ],
-        key=lambda x: (x["supervisor_name"], x["instructor_name"]),
-    )[:50]
-
-    # 5a. FULL OUTER JOIN users <-> download_logs
+    # 5. FULL OUTER JOIN users <-> download_logs (Users <-> Download Logs)
     full_users_logs = []
     matched_user_ids = set()
     for dl in logs:
         u = users_by_id.get(dl["user_id"])
         if u:
             matched_user_ids.add(u["user_id"])
-            if dl["log_id"] <= 10:
-                full_users_logs.append({
-                    "user_id": u["user_id"],
-                    "username": u["username"],
-                    "log_id": dl["log_id"],
-                    "action_type": dl["action_type"],
-                    "status": dl["status"],
-                    "match_state": "Matched User & Log",
-                })
+            full_users_logs.append({
+                "username": u["username"],
+                "log_id": dl["log_id"],
+            })
         else:
             full_users_logs.append({
-                "user_id": None,
                 "username": None,
                 "log_id": dl["log_id"],
-                "action_type": dl["action_type"],
-                "status": dl["status"],
-                "match_state": "Guest Log (No User)",
             })
     for u in users:
         if u["user_id"] not in matched_user_ids:
             full_users_logs.append({
-                "user_id": u["user_id"],
                 "username": u["username"],
                 "log_id": None,
-                "action_type": None,
-                "status": None,
-                "match_state": "Inactive User (0 Logs)",
             })
-    full_users_logs.sort(key=lambda x: (x["match_state"], x["user_id"] or 9999, x["log_id"] or 9999))
-
-    # 5b. FULL OUTER JOIN papers <-> download_logs
-    full_papers_logs = []
-    logged_paper_ids = set()
-    for dl in logs:
-        p = papers_by_id.get(dl["paper_id"])
-        if p:
-            logged_paper_ids.add(p["paper_id"])
-            full_papers_logs.append({
-                "paper_id": p["paper_id"],
-                "paper_title": p["paper_title"],
-                "log_id": dl["log_id"],
-                "action_type": dl["action_type"],
-                "export_format": dl["export_format"],
-                "match_state": "Matched Paper & Log",
-            })
-        else:
-            full_papers_logs.append({
-                "paper_id": None,
-                "paper_title": None,
-                "log_id": dl["log_id"],
-                "action_type": dl["action_type"],
-                "export_format": dl["export_format"],
-                "match_state": "Legacy Log (NULL paper_id)",
-            })
-    for p in papers:
-        if p["paper_id"] not in logged_paper_ids and p["paper_id"] <= 15:
-            full_papers_logs.append({
-                "paper_id": p["paper_id"],
-                "paper_title": p["paper_title"],
-                "log_id": None,
-                "action_type": None,
-                "export_format": None,
-                "match_state": "Unlogged Paper",
-            })
-    order_map = {"Legacy Log (NULL paper_id)": 0, "Unlogged Paper": 1, "Matched Paper & Log": 2}
-    full_papers_logs.sort(key=lambda x: (order_map[x["match_state"]], x["log_id"] or 9999, x["paper_id"] or 9999))
+    full_users_logs.sort(key=lambda x: (x["username"] or "", x["log_id"] or 0))
 
     return {
         "inner_join": inner_rows,
-        "left_join_campuses": left_campuses,
-        "left_join_users": left_users,
-        "right_join_courses": right_courses,
-        "right_join_guest_logs": right_guests,
+        "left_join_courses": left_courses,
+        "right_join_instructors": right_instructors,
         "self_join_courses": self_courses,
-        "self_join_instructors": self_instructors,
         "full_outer_join_users_logs": full_users_logs,
-        "full_outer_join_papers_logs": full_papers_logs[:60],
     }
 
 

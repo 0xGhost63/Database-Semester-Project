@@ -17,7 +17,7 @@ Live Demo: [0xghost63-db-project.vercel.app](https://0xghost63-db-project.vercel
 
 - 10 normalized T-SQL tables (8 to 14 columns each) with named `PK_`, `FK_`, `UQ_`, `CK_`, and `DF_` constraints
 - 1,184 real past papers linked across courses, instructors, campuses, batches, exam types, and file metadata
-- All 5 native T-SQL join types (9 queries total): `INNER JOIN`, `LEFT JOIN`, `RIGHT JOIN`, `SELF JOIN`, and `FULL OUTER JOIN`
+- All 5 native T-SQL join types (5 queries total): `INNER JOIN`, `LEFT JOIN`, `RIGHT JOIN`, `SELF JOIN`, and `FULL OUTER JOIN`
 - 4 analytical views, 5 indexes (covering, composite, filtered, filtered unique), and DCL roles with `GRANT`, `REVOKE`, and `DENY`
 - Safe DDL/DML showcase: all `DROP` and `TRUNCATE` statements are strictly commented out in `sql/07_drop_DO_NOT_EXECUTE.sql`
 - Dual-engine Flask dashboard: connects to live MS SQL Server locally via `pyodbc`, and falls back to the bundled JSON snapshot on Vercel
@@ -44,7 +44,7 @@ Live Demo: [0xghost63-db-project.vercel.app](https://0xghost63-db-project.vercel
 │   ├── 01_create_database_and_tables.sql  # CREATE DATABASE, USE, and 10 tables
 │   ├── 02_seed_data.sql                   # Chunked INSERTs (<= 200 rows per batch)
 │   ├── 03_ddl_dml_operations.sql          # ADD, ALTER, CHECK, UPDATE sync, demo CRUD
-│   ├── 04_joins.sql                       # 9 queries covering all 5 join types
+│   ├── 04_joins.sql                       # 5 queries covering all 5 join types
 │   ├── 05_indexes_views_dcl.sql           # 5 indexes, 4 views, logins, roles, DCL
 │   ├── 06_verify_counts.sql               # Row count and join sentinel checks
 │   ├── 07_drop_DO_NOT_EXECUTE.sql         # Commented-out DROP/TRUNCATE examples only
@@ -79,6 +79,19 @@ erDiagram
     users ||--o{ download_logs : "user_id"
 ```
 
+## DB Lab Requirements Checklist
+
+| Req | Requirement | Deliverable |
+| --- | --- | --- |
+| 1 | Create database and use `USE` | Every operational script starts with `USE [CUI_ExamStash_DB]; GO`. |
+| 2 | 10 tables with >= 6 attributes | All 10 tables have 8 to 14 columns with named constraints. |
+| 3 | Seed data into all 10 tables | `sql/02_seed_data.sql` and `fetch_and_seed.py` populate every table. |
+| 4 | `ADD`, `DROP` (unexecuted), `VIEW`, `UPDATE` | `sql/03_ddl_dml_operations.sql` plus commented `sql/07_drop_DO_NOT_EXECUTE.sql`. |
+| 5 | All 5 SQL joins | `sql/04_joins.sql` includes 5 native T-SQL join queries. |
+| 6 | DBMS implementation notes | Supports both SSMS/Azure Data Studio SQL execution and the Flask dashboard. |
+| 7 | DML statements | `INSERT`, analytical `SELECT` (CTEs, window functions), `UPDATE`, and demo `DELETE`. |
+| 8 | DDL statements | `CREATE DATABASE`, `CREATE TABLE`, `ALTER TABLE`, `CREATE INDEX`, and views. |
+| 9 | Indexes, views, and DCL | `sql/05_indexes_views_dcl.sql` covers 5 indexes, 4 views, and `GRANT`/`REVOKE`/`DENY`. |
 
 ## Quick Start
 

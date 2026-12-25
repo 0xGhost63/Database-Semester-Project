@@ -9,8 +9,8 @@ FEATURED_MODULES = [
         "subtitle": "INNER · LEFT · RIGHT · SELF · FULL OUTER",
         "endpoint": "joins.joins_page",
         "color": "#ff5400",
-        "badge": "09",
-        "note": "Real unmatched rows: CUI Abbottabad, ARC101, guest NULL logs & supervisor trees.",
+        "badge": "05",
+        "note": "Teacher → Course, Course → Paper Count, Teacher → Paper Count, Prerequisites & User Logs.",
     },
     {
         "title": "VIEWS & INDEXES",
@@ -104,7 +104,7 @@ FAQ_ITEMS = [
     ("Where did all 1,184 papers come from?", "Fetched live from the COMSATS Past Papers Vault API (GET /api/db/all and /api/db/schema) by fetch_and_seed.py, verified for zero dangling foreign keys, and chunked into <= 200-row INSERT batches (well under SQL Server's 1,000-row limit)."),
     ("Are all 10 tables always accessible?", "Yes! Every single table (campuses, departments, courses, instructors, academic_batches, exam_types, papers, paper_files, users, and download_logs) lives in the persistent left sidebar with live row counts, search, and pagination."),
     ("What happens if I click the DROP button?", "Nothing gets deleted! Per DB Lab Requirement #4, all DROP and TRUNCATE statements are commented out inside sql/07_drop_DO_NOT_EXECUTE.sql, and clicking the DROP button pops up a cheeky warning alert instead."),
-    ("Are all 5 required SQL JOINs implemented?", "Yep, actually 9 queries covering all 5 types: INNER JOIN (7-table catalog), 2× LEFT JOIN, 2× RIGHT JOIN, 2× SELF JOIN (course prerequisites & instructor supervisors), and 2× native FULL OUTER JOIN."),
+    ("Are all 5 required SQL JOINs implemented?", "Yes—5 queries covering all 5 types: INNER JOIN (Teacher → Course), LEFT JOIN (Course → Paper Count), RIGHT JOIN (Teacher → Paper Count), SELF JOIN (Course → Prerequisite), and FULL OUTER JOIN (Users ↔ Download Logs)."),
     ("What about Requirement #6 (DBMS implementation notes)?", "The project works both standalone in SSMS / Azure Data Studio (run sql/01 through sql/06 or full_project_runnable.sql) AND via live API seeding with this Flask dashboard. See README.md for SQL Server version & auth questions for the instructor."),
     ("What's with all the cats?", "Those are Oreo and Oliver, straight from the Two26 design studio spirit. They aren't technically listed in dbo.instructors, but they supervise the database from the corner and mostly nap through JOIN demos."),
 ]
