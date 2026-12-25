@@ -22,21 +22,24 @@ SELECT N'users',                          COUNT(*)              FROM dbo.users  
 SELECT N'download_logs',                  COUNT(*)              FROM dbo.download_logs;
 GO
 
--- 2. Join-demo sentinel verification
+-- 2. Check unmatched and special rows used in join demos
 SELECT N'Campuses with 0 papers (expect CUI Abbottabad)' AS check_name, COUNT(*) AS found_count
-FROM dbo.campuses c
-LEFT JOIN dbo.papers p ON p.campus_id = c.campus_id
-WHERE p.paper_id IS NULL
+FROM dbo.campuses AS campus
+LEFT JOIN dbo.papers AS paper
+    ON paper.campus_id = campus.campus_id
+WHERE paper.paper_id IS NULL
 UNION ALL
 SELECT N'Courses with 0 papers (expect ARC101)', COUNT(*)
-FROM dbo.courses co
-LEFT JOIN dbo.papers p ON p.course_id = co.course_id
-WHERE p.paper_id IS NULL
+FROM dbo.courses AS course
+LEFT JOIN dbo.papers AS paper
+    ON paper.course_id = course.course_id
+WHERE paper.paper_id IS NULL
 UNION ALL
 SELECT N'Users with 0 download logs (expect 3)', COUNT(*)
-FROM dbo.users u
-LEFT JOIN dbo.download_logs dl ON dl.user_id = u.user_id
-WHERE dl.log_id IS NULL
+FROM dbo.users AS account
+LEFT JOIN dbo.download_logs AS log
+    ON log.user_id = account.user_id
+WHERE log.log_id IS NULL
 UNION ALL
 SELECT N'Guest download logs with NULL user_id (expect 4)', COUNT(*)
 FROM dbo.download_logs

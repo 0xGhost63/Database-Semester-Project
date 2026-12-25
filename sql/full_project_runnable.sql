@@ -5172,16 +5172,14 @@ GO
 -- 03_ddl_dml_operations.sql
 -- Project: CUI ExamStash (COMSATS Past Papers Database)
 -- DBMS:    Microsoft SQL Server (T-SQL)
--- Covers:  Req #4 (ADD, UPDATE, VIEW — DROP is strictly commented out!)
---          Req #7 (DML: INSERT, SELECT/WHERE/GROUP BY/HAVING/ORDER BY/CASE/CTE/Window, UPDATE, DELETE)
---          Req #8 (DDL: ALTER TABLE ADD, ALTER COLUMN, ADD CONSTRAINT)
+-- Covers:  DDL changes, UPDATE sync, demo CRUD, and analytical queries
 -- =============================================================================
 
 USE [CUI_ExamStash_DB];
 GO
 
 -- -----------------------------------------------------------------------------
--- PART A: DDL Operations (Req #4 ADD + Req #8 ALTER TABLE)
+-- Part A: Add new columns, widen source_system, and add a CHECK constraint
 -- -----------------------------------------------------------------------------
 IF COL_LENGTH(N'dbo.papers', N'download_count') IS NULL
 BEGIN
@@ -5198,12 +5196,12 @@ BEGIN
 END
 GO
 
--- Alter existing column length safely (widening NVARCHAR)
+-- Widen source_system column safely
 ALTER TABLE dbo.papers
     ALTER COLUMN source_system NVARCHAR(60) NOT NULL;
 GO
 
--- Add named CHECK constraint idempotently
+-- Add CHECK constraint if it does not already exist
 IF NOT EXISTS (
     SELECT 1 FROM sys.check_constraints WHERE name = N'CK_papers_download_count'
 )
@@ -5214,7 +5212,7 @@ END
 GO
 
 -- -----------------------------------------------------------------------------
--- PART B: UPDATE Operations (Req #4 UPDATE — sync download_count from logs)
+-- Part B: Sync download_count and last_accessed_at from download_logs
 -- -----------------------------------------------------------------------------
 ;WITH log_totals AS (
     SELECT
@@ -5225,17 +5223,17 @@ GO
     WHERE paper_id IS NOT NULL
     GROUP BY paper_id
 )
-UPDATE p
+UPDATE paper
 SET
-    p.download_count   = COALESCE(lt.total_events, 0),
-    p.last_accessed_at = lt.latest_event
-FROM dbo.papers AS p
-LEFT JOIN log_totals AS lt
-    ON lt.paper_id = p.paper_id;
+    paper.download_count   = COALESCE(log_total.total_events, 0),
+    paper.last_accessed_at = log_total.latest_event
+FROM dbo.papers AS paper
+LEFT JOIN log_totals AS log_total
+    ON log_total.paper_id = paper.paper_id;
 GO
 
 -- -----------------------------------------------------------------------------
--- PART C: DML Lifecycle Demo (INSERT -> SELECT -> UPDATE -> DELETE ONLY demo row)
+-- Part C: Demo INSERT, SELECT, UPDATE, and DELETE on a single test log row
 -- -----------------------------------------------------------------------------
 DECLARE @demo_log_id INT;
 
@@ -5271,59 +5269,71 @@ WHERE log_id = @demo_log_id
 GO
 
 -- -----------------------------------------------------------------------------
--- PART D: Analytical SELECT (WHERE, GROUP BY, HAVING, ORDER BY, CASE, CTE, Window)
+-- Part D: Analytical queries
 -- -----------------------------------------------------------------------------
--- D1. Papers per campus with HAVING and CASE categorization
+-- D1. Papers per campus grouped into archive size tiers
 SELECT
-    c.campus_name,
-    COUNT(p.paper_id) AS paper_count,
+    campus.campus_name,
+    COUNT(paper.paper_id) AS paper_count,
     CASE
-        WHEN COUNT(p.paper_id) = 0   THEN N'No Papers Yet'
-        WHEN COUNT(p.paper_id) < 50  THEN N'Small Archive'
-        WHEN COUNT(p.paper_id) < 300 THEN N'Medium Archive'
+        WHEN COUNT(paper.paper_id) = 0   THEN N'No Papers Yet'
+        WHEN COUNT(paper.paper_id) < 50  THEN N'Small Archive'
+        WHEN COUNT(paper.paper_id) < 300 THEN N'Medium Archive'
         ELSE N'Large Archive'
     END AS archive_tier
-FROM dbo.campuses AS c
-LEFT JOIN dbo.papers AS p ON p.campus_id = c.campus_id
-GROUP BY c.campus_name
-HAVING COUNT(p.paper_id) >= 0
-ORDER BY paper_count DESC, c.campus_name ASC;
+FROM dbo.campuses AS campus
+LEFT JOIN dbo.papers AS paper
+    ON paper.campus_id = campus.campus_id
+GROUP BY campus.campus_name
+HAVING COUNT(paper.paper_id) >= 0
+ORDER BY paper_count DESC, campus.campus_name ASC;
 GO
 
--- D2. CTE + Window Function: Top 3 courses per department by paper count
+-- D2. Top 3 courses per department by paper count
 ;WITH course_counts AS (
     SELECT
-        d.dept_code,
-        co.course_code,
-        co.course_title,
-        COUNT(p.paper_id) AS paper_count,
+        dept.dept_code,
+        course.course_code,
+        course.course_title,
+        COUNT(paper.paper_id) AS paper_count,
         DENSE_RANK() OVER (
-            PARTITION BY d.dept_code
-            ORDER BY COUNT(p.paper_id) DESC
+            PARTITION BY dept.dept_code
+            ORDER BY COUNT(paper.paper_id) DESC
         ) AS dept_rank
-    FROM dbo.departments AS d
-    INNER JOIN dbo.courses AS co ON co.dept_id = d.dept_id
-    LEFT JOIN dbo.papers AS p ON p.course_id = co.course_id
-    GROUP BY d.dept_code, co.course_code, co.course_title
+    FROM dbo.departments AS dept
+    INNER JOIN dbo.courses AS course
+        ON course.dept_id = dept.dept_id
+    LEFT JOIN dbo.papers AS paper
+        ON paper.course_id = course.course_id
+    GROUP BY dept.dept_code, course.course_code, course.course_title
 )
 SELECT TOP (30)
-    dept_code, course_code, course_title, paper_count, dept_rank
+    dept_code,
+    course_code,
+    course_title,
+    paper_count,
+    dept_rank
 FROM course_counts
 WHERE dept_rank <= 3 AND paper_count > 0
 ORDER BY dept_code, dept_rank, course_code;
 GO
 
 -- -----------------------------------------------------------------------------
--- PART E: VIEW / Inspection Read (Req #4 VIEW)
+-- Part E: Preview top papers by download count
 -- -----------------------------------------------------------------------------
 SELECT TOP (15)
-    paper_id, paper_title, variant, availability_status, download_count, last_accessed_at
+    paper_id,
+    paper_title,
+    variant,
+    availability_status,
+    download_count,
+    last_accessed_at
 FROM dbo.papers
 ORDER BY download_count DESC, paper_id ASC;
 GO
 
 -- -----------------------------------------------------------------------------
--- PART F: DROP Demonstration (STRICTLY COMMENTED OUT — NEVER EXECUTE!)
+-- Part F: Commented-out DROP examples (never run these)
 -- See sql/07_drop_DO_NOT_EXECUTE.sql for isolated commented examples.
 -- -----------------------------------------------------------------------------
 -- ALTER TABLE dbo.papers DROP CONSTRAINT CK_papers_download_count;
@@ -5340,53 +5350,64 @@ GO
 -- 04_joins.sql
 -- Project: CUI ExamStash (COMSATS Past Papers Database)
 -- DBMS:    Microsoft SQL Server (T-SQL)
--- Covers:  Req #5 — ALL 5 native T-SQL join types:
---          1. INNER JOIN      (Teacher -> Course)
---          2. LEFT JOIN       (Course -> Paper Count)
---          3. RIGHT JOIN      (Teacher -> Paper Count)
---          4. SELF JOIN       (Course -> Prerequisite)
---          5. FULL OUTER JOIN (Users <-> Download Logs)
+-- Covers:  All 5 join types (INNER, LEFT, RIGHT, SELF, FULL OUTER)
 -- =============================================================================
 
 USE [CUI_ExamStash_DB];
 GO
 
 -- name: inner_join
--- 1. INNER: teacher -> course
-SELECT DISTINCT instructors.full_name, courses.course_title
+-- 1. INNER: Each instructor and the distinct courses they have papers for
+SELECT DISTINCT
+    instructors.full_name,
+    courses.course_title
 FROM papers
-INNER JOIN instructors ON papers.instructor_id = instructors.instructor_id
-INNER JOIN courses ON papers.course_id = courses.course_id;
+INNER JOIN instructors
+    ON papers.instructor_id = instructors.instructor_id
+INNER JOIN courses
+    ON papers.course_id = courses.course_id;
 GO
 
 -- name: left_join_courses
--- 2. LEFT: course -> paper count
-SELECT courses.course_code, COUNT(papers.paper_id) AS total_papers
+-- 2. LEFT: All courses and how many papers each one has
+SELECT
+    courses.course_code,
+    COUNT(papers.paper_id) AS total_papers
 FROM courses
-LEFT JOIN papers ON courses.course_id = papers.course_id
+LEFT JOIN papers
+    ON courses.course_id = papers.course_id
 GROUP BY courses.course_code;
 GO
 
 -- name: right_join_instructors
--- 3. RIGHT: teacher -> paper count
-SELECT instructors.full_name, COUNT(papers.paper_id) AS total_papers
+-- 3. RIGHT: All instructors and how many papers each one has
+SELECT
+    instructors.full_name,
+    COUNT(papers.paper_id) AS total_papers
 FROM papers
-RIGHT JOIN instructors ON papers.instructor_id = instructors.instructor_id
+RIGHT JOIN instructors
+    ON papers.instructor_id = instructors.instructor_id
 GROUP BY instructors.full_name;
 GO
 
 -- name: self_join_courses
--- 4. SELF: course -> prerequisite
-SELECT c.course_code, p.course_code AS prerequisite_code
-FROM courses AS c
-INNER JOIN courses AS p ON c.prerequisite_course_id = p.course_id;
+-- 4. SELF: Courses that have a prerequisite course
+SELECT
+    course.course_code,
+    prerequisite.course_code AS prerequisite_code
+FROM courses AS course
+INNER JOIN courses AS prerequisite
+    ON course.prerequisite_course_id = prerequisite.course_id;
 GO
 
 -- name: full_outer_join_users_logs
--- 5. FULL OUTER: users <-> download logs
-SELECT users.username, download_logs.log_id
+-- 5. FULL OUTER: All users and all download logs, matched or unmatched
+SELECT
+    users.username,
+    download_logs.log_id
 FROM users
-FULL OUTER JOIN download_logs ON users.user_id = download_logs.user_id;
+FULL OUTER JOIN download_logs
+    ON users.user_id = download_logs.user_id;
 GO
 
 
@@ -5396,15 +5417,14 @@ GO
 -- 05_indexes_views_dcl.sql
 -- Project: CUI ExamStash (COMSATS Past Papers Database)
 -- DBMS:    Microsoft SQL Server (T-SQL)
--- Covers:  Req #9 — Indexes (5), Views (4), and DCL (Roles, Logins, Users,
---          GRANT, REVOKE, DENY, and sys.database_permissions inspection).
+-- Covers:  Indexes (5), Views (4), and Roles / Permissions (DCL)
 -- =============================================================================
 
 USE [CUI_ExamStash_DB];
 GO
 
 -- -----------------------------------------------------------------------------
--- PART A: Indexes (Covering, Composite, Filtered, and Filtered Unique)
+-- Part A: Indexes
 -- -----------------------------------------------------------------------------
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_papers_course_batch_campus' AND object_id = OBJECT_ID(N'dbo.papers'))
 CREATE NONCLUSTERED INDEX IX_papers_course_batch_campus
@@ -5435,99 +5455,105 @@ CREATE UNIQUE NONCLUSTERED INDEX UX_instructors_email_notnull
 GO
 
 -- -----------------------------------------------------------------------------
--- PART B: Views (4 analytical views with CREATE OR ALTER VIEW)
+-- Part B: Views
 -- -----------------------------------------------------------------------------
 CREATE OR ALTER VIEW dbo.vw_paper_catalog
 AS
 SELECT
-    p.paper_id,
-    co.course_code,
-    co.course_title,
-    co.acronym,
-    d.dept_code,
-    d.dept_name,
-    i.full_name          AS instructor_name,
-    ca.campus_code,
-    ca.campus_name,
-    ab.batch_code,
-    ab.academic_year,
-    et.exam_type,
-    et.exam_category,
-    et.display_label     AS exam_label,
-    p.variant,
-    p.paper_title,
-    p.availability_status,
-    p.uploaded_at,
-    pf.file_name,
-    pf.watermark_stripped,
-    pf.view_url,
-    pf.download_url,
-    pf.gdrive_file_id,
-    pf.gdrive_view_url,
-    pf.gdrive_download_url
-FROM dbo.papers AS p
-INNER JOIN dbo.courses          AS co ON co.course_id     = p.course_id
-INNER JOIN dbo.departments      AS d  ON d.dept_id        = co.dept_id
-INNER JOIN dbo.instructors      AS i  ON i.instructor_id  = p.instructor_id
-LEFT  JOIN dbo.campuses         AS ca ON ca.campus_id     = p.campus_id
-LEFT  JOIN dbo.academic_batches AS ab ON ab.batch_id      = p.batch_id
-INNER JOIN dbo.exam_types       AS et ON et.exam_type_id  = p.exam_type_id
-LEFT  JOIN dbo.paper_files      AS pf ON pf.paper_id      = p.paper_id;
+    paper.paper_id,
+    course.course_code,
+    course.course_title,
+    course.acronym,
+    dept.dept_code,
+    dept.dept_name,
+    instructor.full_name      AS instructor_name,
+    campus.campus_code,
+    campus.campus_name,
+    batch.batch_code,
+    batch.academic_year,
+    exam_type.exam_type,
+    exam_type.exam_category,
+    exam_type.display_label   AS exam_label,
+    paper.variant,
+    paper.paper_title,
+    paper.availability_status,
+    paper.uploaded_at,
+    paper_file.file_name,
+    paper_file.watermark_stripped,
+    paper_file.view_url,
+    paper_file.download_url,
+    paper_file.gdrive_file_id,
+    paper_file.gdrive_view_url,
+    paper_file.gdrive_download_url
+FROM dbo.papers AS paper
+INNER JOIN dbo.courses          AS course     ON course.course_id        = paper.course_id
+INNER JOIN dbo.departments      AS dept       ON dept.dept_id            = course.dept_id
+INNER JOIN dbo.instructors      AS instructor ON instructor.instructor_id = paper.instructor_id
+LEFT  JOIN dbo.campuses         AS campus     ON campus.campus_id        = paper.campus_id
+LEFT  JOIN dbo.academic_batches AS batch      ON batch.batch_id          = paper.batch_id
+INNER JOIN dbo.exam_types       AS exam_type  ON exam_type.exam_type_id  = paper.exam_type_id
+LEFT  JOIN dbo.paper_files      AS paper_file ON paper_file.paper_id     = paper.paper_id;
 GO
 
 CREATE OR ALTER VIEW dbo.vw_campus_department_summary
 AS
 SELECT
-    ca.campus_code,
-    ca.campus_name,
-    d.dept_code,
-    d.dept_name,
-    COUNT(DISTINCT co.course_id)   AS course_count,
-    COUNT(DISTINCT p.paper_id)     AS paper_count,
-    COUNT(DISTINCT p.instructor_id) AS instructor_count
-FROM dbo.campuses AS ca
-LEFT JOIN dbo.papers AS p
-    ON p.campus_id = ca.campus_id
-LEFT JOIN dbo.courses AS co
-    ON co.course_id = p.course_id
-LEFT JOIN dbo.departments AS d
-    ON d.dept_id = co.dept_id
-GROUP BY ca.campus_code, ca.campus_name, d.dept_code, d.dept_name;
+    campus.campus_code,
+    campus.campus_name,
+    dept.dept_code,
+    dept.dept_name,
+    COUNT(DISTINCT course.course_id)    AS course_count,
+    COUNT(DISTINCT paper.paper_id)      AS paper_count,
+    COUNT(DISTINCT paper.instructor_id) AS instructor_count
+FROM dbo.campuses AS campus
+LEFT JOIN dbo.papers AS paper
+    ON paper.campus_id = campus.campus_id
+LEFT JOIN dbo.courses AS course
+    ON course.course_id = paper.course_id
+LEFT JOIN dbo.departments AS dept
+    ON dept.dept_id = course.dept_id
+GROUP BY campus.campus_code, campus.campus_name, dept.dept_code, dept.dept_name;
 GO
 
 CREATE OR ALTER VIEW dbo.vw_instructor_workload
 AS
 SELECT
-    i.instructor_id,
-    i.full_name,
-    i.designation,
-    ca.campus_name,
-    d.dept_code,
-    sup.full_name             AS supervisor_name,
-    COUNT(p.paper_id)         AS paper_count,
-    COUNT(DISTINCT p.course_id) AS distinct_courses
-FROM dbo.instructors AS i
-LEFT JOIN dbo.campuses    AS ca  ON ca.campus_id     = i.primary_campus_id
-LEFT JOIN dbo.departments AS d   ON d.dept_id        = i.dept_id
-LEFT JOIN dbo.instructors AS sup ON sup.instructor_id = i.supervisor_id
-LEFT JOIN dbo.papers      AS p   ON p.instructor_id  = i.instructor_id
-GROUP BY i.instructor_id, i.full_name, i.designation, ca.campus_name, d.dept_code, sup.full_name;
+    instructor.instructor_id,
+    instructor.full_name,
+    instructor.designation,
+    campus.campus_name,
+    dept.dept_code,
+    supervisor.full_name         AS supervisor_name,
+    COUNT(paper.paper_id)        AS paper_count,
+    COUNT(DISTINCT paper.course_id) AS distinct_courses
+FROM dbo.instructors AS instructor
+LEFT JOIN dbo.campuses    AS campus     ON campus.campus_id        = instructor.primary_campus_id
+LEFT JOIN dbo.departments AS dept       ON dept.dept_id            = instructor.dept_id
+LEFT JOIN dbo.instructors AS supervisor ON supervisor.instructor_id = instructor.supervisor_id
+LEFT JOIN dbo.papers      AS paper      ON paper.instructor_id     = instructor.instructor_id
+GROUP BY
+    instructor.instructor_id,
+    instructor.full_name,
+    instructor.designation,
+    campus.campus_name,
+    dept.dept_code,
+    supervisor.full_name;
 GO
 
 CREATE OR ALTER VIEW dbo.vw_download_analytics
 AS
 SELECT
-    dl.action_type,
-    dl.export_format,
-    dl.status,
+    log.action_type,
+    log.export_format,
+    log.status,
     COUNT(*)                                           AS event_count,
-    COUNT(DISTINCT dl.user_id)                         AS registered_users,
-    SUM(CASE WHEN dl.user_id IS NULL THEN 1 ELSE 0 END) AS guest_events,
-    SUM(CASE WHEN dl.paper_id IS NULL THEN 1 ELSE 0 END) AS legacy_null_paper_events,
-    MIN(dl.logged_at)                                  AS first_event_at,
-    MAX(dl.logged_at)                                  AS last_event_at
-FROM dbo.download_logs AS dl
-GROUP BY dl.action_type, dl.export_format, dl.status;
+    COUNT(DISTINCT log.user_id)                        AS registered_users,
+    SUM(CASE WHEN log.user_id IS NULL THEN 1 ELSE 0 END)  AS guest_events,
+    SUM(CASE WHEN log.paper_id IS NULL THEN 1 ELSE 0 END) AS legacy_null_paper_events,
+    MIN(log.logged_at)                                 AS first_event_at,
+    MAX(log.logged_at)                                 AS last_event_at
+FROM dbo.download_logs AS log
+GROUP BY log.action_type, log.export_format, log.status;
 GO
 
 -- Preview all 4 views
@@ -5548,10 +5574,9 @@ SELECT TOP (20) * FROM dbo.vw_download_analytics ORDER BY event_count DESC;
 GO
 
 -- -----------------------------------------------------------------------------
--- PART C: DCL (Logins, Users, Roles, GRANT, REVOKE, DENY & Inspection)
+-- Part C: Logins, users, roles, and permissions (DCL)
 -- -----------------------------------------------------------------------------
--- Note: CREATE LOGIN requires server-level permission (sysadmin/securityadmin).
--- Wrap in dynamic SQL check so reruns stay idempotent.
+-- Creating logins requires sysadmin or securityadmin permissions.
 IF SUSER_ID(N'vault_app_reader') IS NULL
 BEGIN
     CREATE LOGIN [vault_app_reader] WITH PASSWORD = N'Vault!ReadOnly2026#';
@@ -5608,18 +5633,18 @@ DENY DELETE ON dbo.download_logs TO [vault_reader];
 DENY SELECT ON dbo.users         TO [vault_reader];
 GO
 
--- Inspect effective permissions
+-- Check permissions assigned to the vault roles and users
 SELECT
-    dp.name             AS principal_name,
-    dp.type_desc        AS principal_type,
-    perm.state_desc     AS permission_state,
-    perm.permission_name,
-    OBJECT_NAME(perm.major_id) AS object_name
-FROM sys.database_permissions AS perm
-INNER JOIN sys.database_principals AS dp
-    ON dp.principal_id = perm.grantee_principal_id
-WHERE dp.name IN (N'vault_reader', N'vault_analyst', N'vault_user_reader', N'vault_user_analyst')
-ORDER BY dp.name, perm.state_desc, object_name;
+    principal.name               AS principal_name,
+    principal.type_desc          AS principal_type,
+    permission.state_desc        AS permission_state,
+    permission.permission_name,
+    OBJECT_NAME(permission.major_id) AS object_name
+FROM sys.database_permissions AS permission
+INNER JOIN sys.database_principals AS principal
+    ON principal.principal_id = permission.grantee_principal_id
+WHERE principal.name IN (N'vault_reader', N'vault_analyst', N'vault_user_reader', N'vault_user_analyst')
+ORDER BY principal.name, permission.state_desc, object_name;
 GO
 
 
@@ -5649,21 +5674,24 @@ SELECT N'users',                          COUNT(*)              FROM dbo.users  
 SELECT N'download_logs',                  COUNT(*)              FROM dbo.download_logs;
 GO
 
--- 2. Join-demo sentinel verification
+-- 2. Check unmatched and special rows used in join demos
 SELECT N'Campuses with 0 papers (expect CUI Abbottabad)' AS check_name, COUNT(*) AS found_count
-FROM dbo.campuses c
-LEFT JOIN dbo.papers p ON p.campus_id = c.campus_id
-WHERE p.paper_id IS NULL
+FROM dbo.campuses AS campus
+LEFT JOIN dbo.papers AS paper
+    ON paper.campus_id = campus.campus_id
+WHERE paper.paper_id IS NULL
 UNION ALL
 SELECT N'Courses with 0 papers (expect ARC101)', COUNT(*)
-FROM dbo.courses co
-LEFT JOIN dbo.papers p ON p.course_id = co.course_id
-WHERE p.paper_id IS NULL
+FROM dbo.courses AS course
+LEFT JOIN dbo.papers AS paper
+    ON paper.course_id = course.course_id
+WHERE paper.paper_id IS NULL
 UNION ALL
 SELECT N'Users with 0 download logs (expect 3)', COUNT(*)
-FROM dbo.users u
-LEFT JOIN dbo.download_logs dl ON dl.user_id = u.user_id
-WHERE dl.log_id IS NULL
+FROM dbo.users AS account
+LEFT JOIN dbo.download_logs AS log
+    ON log.user_id = account.user_id
+WHERE log.log_id IS NULL
 UNION ALL
 SELECT N'Guest download logs with NULL user_id (expect 4)', COUNT(*)
 FROM dbo.download_logs
