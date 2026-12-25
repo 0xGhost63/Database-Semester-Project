@@ -77,6 +77,7 @@ def get_table_counts() -> List[Dict[str, Any]]:
     counts: List[Dict[str, Any]] = []
     if check_connection():
         for cfg in TABLES_CONFIG:
+            # Count how many rows are in each table.
             row, ok = query_one(f"SELECT COUNT(*) AS total FROM dbo.[{cfg['table']}]")
             counts.append({
                 "title": cfg["title"],
@@ -106,6 +107,7 @@ def get_table_counts() -> List[Dict[str, Any]]:
 def _get_lookup_rows(table_name: str) -> List[Dict[str, Any]]:
     """Fetch rows for a lookup table from MS SQL when connected, otherwise from cache."""
     if check_connection():
+        # Fetch all rows from the lookup table so IDs can be shown as names.
         rows, ok = query_rows(f"SELECT * FROM dbo.[{table_name}]")
         if ok:
             return rows
@@ -244,6 +246,7 @@ def fetch_table_rows(
     offset = max(0, (page - 1) * per_page)
 
     if check_connection():
+        # Fetch all rows ordered by primary key for consistent pagination.
         rows, ok = query_rows(f"SELECT * FROM dbo.[{table_name}] ORDER BY [{pk_col}]")
         if ok:
             if table_name == "papers":
@@ -277,6 +280,7 @@ def fetch_record(cfg: Dict[str, Any], record_id: int) -> Optional[Dict[str, Any]
     table_name = cfg["table"]
     pk_col = cfg["pk"]
     if check_connection():
+        # Fetch a single record by its primary key (parameterized to prevent SQL injection).
         row, ok = query_one(f"SELECT * FROM dbo.[{table_name}] WHERE [{pk_col}] = ?", (record_id,))
         if ok:
             return row
@@ -305,10 +309,12 @@ def insert_record(cfg: Dict[str, Any], data: Dict[str, Any]) -> Tuple[bool, str]
         vals = [_resolve_insert_value(table_name, c, data) for c in cfg["columns"]]
         if not cfg.get("identity", True):
             cols = [pk_col] + cols
+            # For non-IDENTITY tables like papers, pick the next available ID number.
             row, _ = query_one(f"SELECT ISNULL(MAX([{pk_col}]), 0) + 1 AS next_id FROM dbo.[{table_name}]")
             vals = [row["next_id"] if row else 1] + vals
         cols_sql = ", ".join(f"[{c}]" for c in cols)
         placeholders = ", ".join(["?"] * len(cols))
+        # Insert the new row using parameterized placeholders.
         ok, err = execute_statement(f"INSERT INTO dbo.[{table_name}] ({cols_sql}) VALUES ({placeholders})", tuple(vals))
         return ok, err
 
@@ -335,6 +341,7 @@ def update_record(cfg: Dict[str, Any], record_id: int, data: Dict[str, Any]) -> 
     if check_connection():
         set_clause = ", ".join(f"[{c}] = ?" for c in editable_cols)
         vals = [data.get(c) for c in editable_cols] + [record_id]
+        # Update only the editable columns for this single record.
         return execute_statement(f"UPDATE dbo.[{table_name}] SET {set_clause} WHERE [{pk_col}] = ?", tuple(vals))
 
     cache = _load_cache()
@@ -355,6 +362,7 @@ def delete_record(cfg: Dict[str, Any], record_id: int) -> Tuple[bool, str]:
     table_name = cfg["table"]
     pk_col = cfg["pk"]
     if check_connection():
+        # Delete a single record matching its primary key.
         return execute_statement(f"DELETE FROM dbo.[{table_name}] WHERE [{pk_col}] = ?", (record_id,))
 
     cache = _load_cache()
@@ -368,6 +376,7 @@ def delete_record(cfg: Dict[str, Any], record_id: int) -> Tuple[bool, str]:
 
 def add_column(table_name: str, column_name: str, data_type: str) -> Tuple[bool, str]:
     if check_connection():
+        # Add a new nullable column to the chosen table.
         return execute_statement(f"ALTER TABLE dbo.[{table_name}] ADD [{column_name}] {data_type} NULL")
 
     cache = _load_cache()

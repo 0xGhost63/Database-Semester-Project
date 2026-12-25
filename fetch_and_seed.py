@@ -191,6 +191,7 @@ IF COL_LENGTH(N'dbo.papers', N'download_url') IS NULL
     ALTER TABLE dbo.papers ADD download_url NVARCHAR(300) NULL;
 GO
 
+-- Copy file_name, view_url, and download_url from legacy dbo.paper_files into dbo.papers (safe, never drops).
 IF OBJECT_ID(N'dbo.paper_files', N'U') IS NOT NULL
 BEGIN
     UPDATE p
