@@ -1,9 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <clipPath id="sheetClip">
+      <path d="M18 11 H41 L50 20 V49 C50 51.8 47.8 54 45 54 H18 C15.2 54 13 51.8 13 49 V16 C13 13.2 15.2 11 18 11 Z"/>
+    </clipPath>
+  </defs>
+  <!-- Bold rounded orange badge matching CUI ExamStash -->
   <rect width="64" height="64" rx="16" fill="#FF5400"/>
-  <!-- Stacked database cylinder silhouette (reads super crisp at 16x16) -->
-  <ellipse cx="32" cy="18" rx="17" ry="7" fill="#FDF8F5"/>
-  <path d="M15 18v11c0 3.9 7.6 7 17 7s17-3.1 17-7V18c0 3.9-7.6 7-17 7s-17-3.1-17-7z" fill="#F9E2E1"/>
-  <path d="M15 31v11c0 3.9 7.6 7 17 7s17-3.1 17-7V31c0 3.9-7.6 7-17 7s-17-3.1-17-7z" fill="#FDF8F5"/>
-  <circle cx="49" cy="49" r="9" fill="#000000"/>
-  <text x="49" y="52.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="9.5" font-weight="800" fill="#FDF8F5">26</text>
+  <!-- Centered corner-folded cream exam sheet -->
+  <path d="M18 11 H41 L50 20 V49 C50 51.8 47.8 54 45 54 H18 C15.2 54 13 51.8 13 49 V16 C13 13.2 15.2 11 18 11 Z" fill="#FDF8F5"/>
+  <path d="M41 11 V20 H50 Z" fill="#F9E2E1"/>
+  <!-- Subtle exam header lines -->
+  <rect x="20" y="18.5" width="16" height="3.2" rx="1.6" fill="#FF5400" opacity="0.4"/>
+  <!-- Cheeky peeking tuxedo cat (Oreo), cleanly clipped to rounded sheet -->
+  <g clip-path="url(#sheetClip)">
+    <path d="M12 55 V38 L17.5 25 L27.5 33 H36.5 L46.5 25 L52 38 V55 Z" fill="#000000"/>
+    <!-- Clean blush inner ear triangles -->
+    <polygon points="19.5,29.5 20.5,33 24.5,33" fill="#F9E2E1"/>
+    <polygon points="44.5,29.5 43.5,33 39.5,33" fill="#F9E2E1"/>
+    <!-- Expressive round cat eyes with tiny gleam -->
+    <circle cx="25.5" cy="41.8" r="4.5" fill="#FDF8F5"/>
+    <circle cx="38.5" cy="41.8" r="4.5" fill="#FDF8F5"/>
+    <circle cx="26.2" cy="41.8" r="2.2" fill="#000000"/>
+    <circle cx="39.2" cy="41.8" r="2.2" fill="#000000"/>
+    <circle cx="27.1" cy="40.6" r="0.95" fill="#FDF8F5"/>
+    <circle cx="40.1" cy="40.6" r="0.95" fill="#FDF8F5"/>
+    <!-- Signature orange nose -->
+    <polygon points="29.4,47 34.6,47 32,50.4" fill="#FF5400"/>
+  </g>
 </svg>

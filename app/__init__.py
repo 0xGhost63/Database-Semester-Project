@@ -1,3 +1,4 @@
+import os
 from flask import Flask
 from config import Config
 from app.data_store import data_source_info, get_table_counts
@@ -30,12 +31,20 @@ def create_app(config_class=Config) -> Flask:
     def inject_globals():
         counts = get_table_counts()
         info = data_source_info()
+        static_dir = os.path.join(app.root_path, "static")
+        def asset_ver(rel_path: str) -> int:
+            try:
+                return int(os.path.getmtime(os.path.join(static_dir, rel_path)))
+            except OSError:
+                return 1
         return {
             "all_tables": counts,
             "total_records": sum(c["total"] for c in counts),
             "db_info": info,
             "db_connected": info["connected"],
             "vault_api_url": app.config["VAULT_API_URL"],
+            "css_v": asset_ver("css/style.css"),
+            "js_v": asset_ver("js/app.js"),
         }
 
     app.register_blueprint(main_bp)

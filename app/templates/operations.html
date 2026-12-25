@@ -5,11 +5,9 @@
 <div class="inner-hero">
   <div>
     <div class="eyebrow-row">
-      <span class="tilted-pill is-orange">Req #4 · #7 · #8</span>
-      <span class="tilted-pill is-black">ADD · UPDATE · VIEW · SAFE DROP</span>
+      <span class="tilted-pill is-black">ADD · UPDATE · VIEW · DROP</span>
     </div>
     <h1 class="section-heading left-align">DDL &amp; DML Operations</h1>
-    <p class="lead-copy">Add columns, jump to update records, inspect any table, or poke the strictly guarded DROP button below.</p>
   </div>
   <a href="{{ url_for('sql_docs.download_sql', filename='03_ddl_dml_operations.sql') }}" class="cta-btn">
     <span class="cta-text">03_ddl_dml.sql</span>
@@ -21,7 +19,6 @@
 <section class="surface-card">
   <span class="tilted-pill is-orange is-inline">ALTER TABLE · ADD</span>
   <h2 class="card-heading">Add Column</h2>
-  <p class="lead-copy compact">Adds a nullable column to any of the 10 tables (runs live <code>ALTER TABLE</code> on MS SQL Server, or simulates cleanly in snapshot mode).</p>
 
   <form method="post" action="{{ url_for('operations.add_column') }}">
     <div class="form-grid">
@@ -60,7 +57,6 @@
 <section class="surface-card">
   <span class="tilted-pill is-black is-inline">DML · UPDATE</span>
   <h2 class="card-heading">Update Existing Rows</h2>
-  <p class="lead-copy compact">Pick any table below to browse and edit rows directly.</p>
   <div class="jump-pills">
     {% for tbl in tables %}
       <a href="{{ url_for('tables.list_table', slug=tbl.slug) }}" class="jump-pill">{{ tbl.title }}</a>
@@ -71,7 +67,6 @@
 <section class="surface-card">
   <span class="tilted-pill is-orange is-inline">SELECT · VIEW</span>
   <h2 class="card-heading">Quick Table Viewer</h2>
-  <p class="lead-copy compact">Inspect the first 30 rows of any table right here.</p>
   <form method="get" action="{{ url_for('operations.operations_page') }}" class="search-form" style="margin-bottom:1.25em;">
     <select name="view_table" class="search-input" required>
       <option value="">Select a table</option>
@@ -128,9 +123,8 @@
 <section class="surface-card danger-card">
   <div class="card-head-row">
     <div>
-      <span class="tilted-pill is-danger is-inline">NEVER EXECUTED</span>
+      <span class="tilted-pill is-danger is-inline">GUARDED</span>
       <h2 class="card-heading" style="color:#b42318;">DROP Operation</h2>
-      <p class="lead-copy compact">Per DB Lab Requirement #4, all <code>DROP</code> &amp; <code>TRUNCATE</code> statements are strictly commented out inside <code>sql/07_drop_DO_NOT_EXECUTE.sql</code>.</p>
     </div>
     <svg viewBox="0 0 80 60" width="70" fill="none" aria-hidden="true">
       <ellipse cx="40" cy="40" rx="22" ry="16" fill="#000"/>

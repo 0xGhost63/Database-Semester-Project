@@ -50,7 +50,7 @@ FEATURED_MODULES = [
         "subtitle": "80 Events · Guest & Legacy NULLs",
         "endpoint": "tables.list_table",
         "slug": "download-logs",
-        "color": "#e5c9df",
+        "color": "#a84b96",
         "badge": "80",
         "note": "Includes 4 guest logs (user_id NULL) & 2 legacy logs (paper_id NULL).",
     },
@@ -106,7 +106,7 @@ FAQ_ITEMS = [
     ("What happens if I click the DROP button?", "Nothing gets deleted! Per DB Lab Requirement #4, all DROP and TRUNCATE statements are commented out inside sql/07_drop_DO_NOT_EXECUTE.sql, and clicking the DROP button pops up a cheeky warning alert instead."),
     ("Are all 5 required SQL JOINs implemented?", "Yes—5 queries covering all 5 types: INNER JOIN (Teacher → Course), LEFT JOIN (Course → Paper Count), RIGHT JOIN (Teacher → Paper Count), SELF JOIN (Course → Prerequisite), and FULL OUTER JOIN (Users ↔ Download Logs)."),
     ("What about Requirement #6 (DBMS implementation notes)?", "The project works both standalone in SSMS / Azure Data Studio (run sql/01 through sql/06 or full_project_runnable.sql) AND via live API seeding with this Flask dashboard. See README.md for SQL Server version & auth questions for the instructor."),
-    ("What's with all the cats?", "Those are Oreo and Oliver, straight from the Two26 design studio spirit. They aren't technically listed in dbo.instructors, but they supervise the database from the corner and mostly nap through JOIN demos."),
+    ("What's with all the cats?", "Those are Oreo and Oliver. They aren't technically listed in dbo.instructors, but they supervise the database from the corner and mostly nap through JOIN demos."),
 ]
 
 

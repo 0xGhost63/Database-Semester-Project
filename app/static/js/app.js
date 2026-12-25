@@ -125,7 +125,7 @@
     if (!btn || !sidebar || !backdrop || !shell) return;
 
     const mobileMQ = window.matchMedia("(max-width: 900px)");
-    const STORAGE_COLLAPSED = "vault_sidebar_collapsed";
+    const STORAGE_COLLAPSED = "cui_sidebar_collapsed";
     const STORAGE_WIDTH = "vault_sidebar_width";
     const MIN_W = 200;
     const MAX_W = 420;
@@ -163,7 +163,8 @@
         applyWidth(savedW);
       }
       if (!mobileMQ.matches) {
-        const savedCollapsed = localStorage.getItem(STORAGE_COLLAPSED) === "1";
+        const saved = localStorage.getItem(STORAGE_COLLAPSED);
+        const savedCollapsed = saved === null ? true : saved === "1";
         setDesktopCollapsed(savedCollapsed, false);
       } else {
         btn.setAttribute("aria-expanded", "false");
@@ -191,8 +192,11 @@
       } else {
         sidebar.classList.remove("is-open");
         backdrop.classList.remove("is-open");
-        let savedCollapsed = false;
-        try { savedCollapsed = localStorage.getItem(STORAGE_COLLAPSED) === "1"; } catch {}
+        let savedCollapsed = true;
+        try {
+          const saved = localStorage.getItem(STORAGE_COLLAPSED);
+          savedCollapsed = saved === null ? true : saved === "1";
+        } catch {}
         setDesktopCollapsed(savedCollapsed, false);
       }
     });
@@ -399,17 +403,46 @@
 
     gsap.set(pills, { opacity: 0, scale: 0.5, y: 18 });
 
+    // Normalize timeline to 0..1 so pill pop triggers align strictly after each line turns black
+    const charStep = 1 / Math.max(1, chars.length);
+    const charDur = charStep * 3;
+
     const tl = gsap.timeline({
       scrollTrigger: {
         trigger: section,
-        start: "top 75%",
-        end: "bottom 55%",
-        scrub: 0.7,
+        start: "top 72%",
+        end: "bottom 38%",
+        scrub: 0.65,
       },
     });
-    tl.to(chars, { color: "#000000", stagger: 0.04, duration: 0.25, ease: "none" }, 0);
+    tl.to(chars, { color: "#000000", stagger: charStep, duration: charDur, ease: "none" }, 0);
+
+    // Pop each pill strictly after scroll passes its line (top -> mid -> bottom)
+    const pillAt = [0.35, 0.72, 1.0];
     pills.forEach((pill, i) => {
-      tl.to(pill, { opacity: 1, scale: 1, y: 0, duration: 0.8, ease: "back.out(2)" }, 1.2 + i * 1.4);
+      tl.to(pill, { opacity: 1, scale: 1, y: 0, duration: 0.12, ease: "back.out(2.2)" }, pillAt[i] ?? 1.0);
+    });
+  }
+
+  /* 6b. Projects-End Black Pills Pop as You Scroll Past Each Line */
+  function initProjectsEndPills() {
+    const endBlock = document.querySelector(".projects-end");
+    if (!endBlock) return;
+    const pills = endBlock.querySelectorAll(".projects-pill");
+    if (!pills.length || !hasGSAP || prefersReduced || typeof window.ScrollTrigger === "undefined") return;
+
+    gsap.set(pills, { opacity: 0, scale: 0.5, y: 18 });
+    const tl = gsap.timeline({
+      scrollTrigger: {
+        trigger: endBlock,
+        start: "top 68%",
+        end: "bottom 48%",
+        scrub: 0.55,
+      },
+    });
+    const pillAt = [0.22, 0.55, 0.88];
+    pills.forEach((pill, i) => {
+      tl.to(pill, { opacity: 1, scale: 1, y: 0, duration: 0.16, ease: "back.out(2.2)" }, pillAt[i] ?? 0.88);
     });
   }
 
@@ -585,7 +618,7 @@
     }, { passive: true });
   }
 
-  /* 10. Speech-Bubble FAQ Accordion (always keeps one open!) */
+  /* 10. Speech-Bubble FAQ Accordion (all closed by default; toggle on click) */
   function initFAQ() {
     const accordion = document.getElementById("faqAccordion");
     if (!accordion) return;
@@ -594,9 +627,9 @@
       const btn = item.querySelector(".question-block");
       if (!btn) return;
       btn.addEventListener("click", () => {
-        if (item.classList.contains("is-open")) return;
+        const shouldOpen = !item.classList.contains("is-open");
         items.forEach((other) => {
-          const isTarget = other === item;
+          const isTarget = shouldOpen && other === item;
           other.classList.toggle("is-open", isTarget);
           other.querySelector(".question-block")?.setAttribute("aria-expanded", String(isTarget));
         });
@@ -662,6 +695,7 @@
     initCTAButtons();
     initContactModal();
     initAboutReveal();
+    initProjectsEndPills();
     initShowcaseSlider();
     initProjectCards();
     initTestimonialsDeck();

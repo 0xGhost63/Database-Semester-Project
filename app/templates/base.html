@@ -11,11 +11,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Antonio:wght@400;700&family=Barlow+Condensed:wght@500;700&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v=css_v) }}" />
 </head>
 <body class="vault-body" data-page="{{ request.endpoint or 'main.index' }}">
 
-  <!-- Two26-Inspired Diagonal S-Curve Preloader (runs once per session) -->
+  <!-- Diagonal S-Curve Preloader (runs once per session) -->
   <div class="loader" id="vaultLoader" aria-hidden="true">
     <svg class="loader-bg-svg" viewBox="0 0 1500 1093" preserveAspectRatio="xMidYMid slice" fill="none">
       <path class="loader-wipe-orange" d="M1500 0C687.437 32.0206 767.477 1069.1 0 1093" stroke="#FF5400" stroke-width="3000" stroke-linecap="round" />
@@ -28,20 +28,27 @@
         <span class="loader-char">A</span>
         <span class="loader-char">S</span>
         <span class="loader-char">H</span>
-        <span class="loader-badge">26</span>
+        <span class="loader-badge" aria-hidden="true">
+          <svg style="width:1.15em;height:1.15em;display:block;" viewBox="0 0 32 32" fill="none">
+            <path d="M16 4C9.92 4 5 8.92 5 15V26.2C5 27.3 6.22 27.95 7.12 27.32L9.7 25.5C10.5 24.94 11.58 24.97 12.35 25.58L14.3 27.12C15.29 27.9 16.71 27.9 17.7 27.12L19.65 25.58C20.42 24.97 21.5 24.94 22.3 25.5L24.88 27.32C25.78 27.95 27 27.3 27 26.2V15C27 8.92 22.08 4 16 4Z" fill="#FDF8F5"/>
+            <ellipse cx="12.2" cy="14.2" rx="2.1" ry="2.7" fill="#000000"/>
+            <ellipse cx="19.8" cy="14.2" rx="2.1" ry="2.7" fill="#000000"/>
+            <ellipse cx="16" cy="19.6" rx="1.6" ry="2.1" fill="#FF5400"/>
+          </svg>
+        </span>
       </div>
       <div class="loader-sub">CUI EXAMSTASH DB &middot; PURE T-SQL</div>
     </div>
   </div>
 
-  <!-- Fullscreen Contact / API Info Modal (Exact Two26 Orange Scribble Wipe) -->
+  <!-- Fullscreen Contact / API Info Modal (Orange Scribble Wipe) -->
   <div class="contact-page" id="contactModal" role="dialog" aria-modal="true" aria-labelledby="contactModalTitle">
     <svg class="contact-wipe-svg" viewBox="0 0 998 901" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">
       <path class="contact-wipe-path" d="M372.5 886C372.5 886 879.181 886 855 766.5C801.982 504.5 19.5 1042.52 19.5 646.5C19.5 316.5 952.535 583.56 978 318.5C1000 89.5 193.6 431.263 111 221C34.6544 26.6589 565 19 565 19" stroke="#FF5400" stroke-width="0" stroke-linecap="round" />
     </svg>
 
     <div class="contact-navbar">
-      <div class="contact-logo">STASH <span>26</span></div>
+      <div class="contact-logo">CUI <span>EXAMSTASH</span></div>
       <button type="button" class="close-btn" id="closeContactBtn" aria-label="Close modal">
         <svg width="10" height="10" viewBox="0 0 8 8" fill="none" aria-hidden="true">
           <path d="M6.86328 0.5L0.499281 6.864M6.86328 6.864L0.499281 0.5" stroke="#000" stroke-width="1.3" stroke-linecap="round" />
@@ -63,18 +70,8 @@
 
       <div class="contact-right">
         <div class="contact-info-block">
-          <div class="email-heading">Target Database</div>
-          <div class="email-link kinetic-link">CUI_ExamStash_DB</div>
-          <div class="contact-mini-note">MS SQL Server (T-SQL) &middot; 10 Tables &middot; {{ total_records }} Total Rows</div>
-        </div>
-        <div class="contact-info-block">
           <div class="email-heading">Live Source API</div>
           <a href="{{ vault_api_url }}/api/db/schema" target="_blank" rel="noopener" class="email-link kinetic-link">{{ vault_api_url }}</a>
-          <div class="contact-mini-note">/api/db/schema &middot; /api/db/all &middot; /api/db/export?format=sql</div>
-        </div>
-        <div class="contact-info-block">
-          <div class="email-heading">Safety Policy</div>
-          <div class="contact-mini-note">All DROP &amp; TRUNCATE statements are strictly isolated &amp; commented out in <code>sql/07_drop_DO_NOT_EXECUTE.sql</code>.</div>
         </div>
       </div>
     </div>
@@ -121,7 +118,7 @@
   <!-- Mobile Sidebar Backdrop -->
   <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
-  <div class="layout-shell" id="layoutShell">
+  <div class="layout-shell is-sidebar-collapsed" id="layoutShell">
     <!-- Persistent Left Sidebar (All 10 Tables Always Visible!) -->
     <aside class="sidebar" id="appSidebar" aria-label="Database navigation">
       <div class="sidebar-head">
@@ -203,20 +200,17 @@
     <div class="main-column">
       <header class="topbar">
         <div class="topbar-left">
-          <button type="button" class="two26-nav-toggle-btn" id="mobileMenuBtn" aria-label="Toggle sidebar" aria-expanded="true" title="Fold / unfold sidebar">
+          <button type="button" class="two26-nav-toggle-btn" id="mobileMenuBtn" aria-label="Toggle sidebar" aria-expanded="false" title="Fold / unfold sidebar">
             <span class="hamburger-lines" aria-hidden="true">
               <span></span>
               <span></span>
               <span></span>
             </span>
           </button>
-          <span class="topbar-meta">
-            <strong>CUI_ExamStash_DB</strong> &middot; MS SQL Server (T-SQL)
-          </span>
+          <a href="{{ url_for('main.index') }}" class="topbar-meta">CUI ExamStash</a>
         </div>
 
         <div class="topbar-right">
-          <span class="topbar-timing">10 Tables<br />{{ total_records }} Rows</span>
           <button type="button" class="cta-btn" data-contact-trigger>
             <span class="cta-text">Stash Info</span>
             <span class="cta-btn-arrow" aria-hidden="true">
@@ -243,7 +237,7 @@
         {% block content %}{% endblock %}
       </main>
 
-      <!-- Full-impact Two26 Orange Footer with Wolff Olins Elastic Wordmark -->
+      <!-- Full-impact Orange Footer with Elastic Wordmark -->
       <footer class="footer">
         <div class="footer-overlay-bg" aria-hidden="true">
           <img class="footer-texture" src="https://cdn.prod.website-files.com/6aaad679fdb9d914f7f52049/6aaad679fdb9d914f7f52067_footer-texture.svg" alt="" loading="lazy" />
@@ -263,10 +257,6 @@
                 </span>
                 <span class="cta-btn-fill-hover" aria-hidden="true"></span>
               </button>
-              <div class="footer-links-block">
-                <div class="footer-link-header">Source Endpoint</div>
-                <a href="{{ vault_api_url }}/api/db/schema" target="_blank" rel="noopener" class="footer-link kinetic-link">{{ vault_api_url }}</a>
-              </div>
             </div>
 
             <div class="footer-top-right">
@@ -306,9 +296,8 @@
           <div class="footer-btm" id="footerElastic">
             <div class="footer-rights-row">
               <span class="footer-rights-text">&copy; 2026 CUI ExamStash DB Lab &middot; Oreo &amp; Oliver Approved</span>
-              <span class="footer-rights-text">Pure Microsoft SQL Server (T-SQL) &middot; Zero Executable DROPs</span>
             </div>
-            <div class="footer-wordmark-svg">STASH 26</div>
+            <div class="footer-wordmark-svg">EXAMSTASH</div>
           </div>
         </div>
       </footer>
@@ -320,6 +309,6 @@
   <script src="https://cdn.prod.website-files.com/gsap/3.15.0/SplitText.min.js" defer></script>
   <script src="https://cdn.prod.website-files.com/gsap/3.15.0/ScrollTrigger.min.js" defer></script>
   <script src="https://cdn.prod.website-files.com/gsap/3.15.0/DrawSVGPlugin.min.js" defer></script>
-  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/app.js', v=js_v) }}" defer></script>
 </body>
 </html>

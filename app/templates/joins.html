@@ -5,11 +5,9 @@
 <div class="inner-hero">
   <div>
     <div class="eyebrow-row">
-      <span class="tilted-pill is-orange">Req #5</span>
-      <span class="tilted-pill is-black">5 Native T-SQL Queries</span>
+      <span class="tilted-pill is-black">5 T-SQL Queries</span>
     </div>
     <h1 class="section-heading left-align">All 5 SQL Joins</h1>
-    <p class="lead-copy">INNER, LEFT, RIGHT, SELF, and FULL OUTER JOINs across teachers, courses, prerequisites, and user download logs.</p>
   </div>
   <a href="{{ url_for('sql_docs.download_sql', filename='04_joins.sql') }}" class="cta-btn">
     <span class="cta-text">Download SQL</span>
@@ -30,7 +28,6 @@
       <div>
         <span class="tilted-pill is-orange is-inline">{{ section.badge }}</span>
         <h2 class="card-heading">{{ section.heading }}</h2>
-        <p class="lead-copy compact">{{ section.description }}</p>
       </div>
       <span class="row-count-chip">{{ section.row_count }} rows</span>
     </div>

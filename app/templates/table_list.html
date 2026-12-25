@@ -7,10 +7,8 @@
     <div class="eyebrow-row">
       <span class="tilted-pill is-orange">dbo.{{ cfg.table }}</span>
       <span class="tilted-pill is-black">{{ total }} rows</span>
-      <span class="prov-badge">{{ cfg.provenance }}</span>
     </div>
     <h1 class="section-heading left-align">{{ cfg.title }}</h1>
-    <p class="lead-copy">{{ cfg.note }}</p>
   </div>
 
   <a href="{{ url_for('tables.add_table_row', slug=cfg.slug) }}" class="cta-btn">
