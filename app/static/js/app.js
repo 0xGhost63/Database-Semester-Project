@@ -687,6 +687,202 @@
     );
   }
 
+  /* 13. Interactive Visual Query Tracer (Searchable Comboboxes + Live JOIN Flow) */
+  function initQueryTracer() {
+    const section = document.getElementById("queryTracer");
+    if (!section) return;
+
+    const combos = Array.from(section.querySelectorAll(".tracer-combo"));
+    const resetBtn = document.getElementById("trResetBtn");
+    const matchCountEl = document.getElementById("tracerMatchCount");
+    const baseCountEl = document.getElementById("trBaseCount");
+    const outputCountEl = document.getElementById("trOutputCount");
+    const tbody = document.getElementById("trResultsBody");
+
+    const escapeHtml = (str) =>
+      String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    const closeAllMenus = (except = null) => {
+      combos.forEach((c) => {
+        if (c !== except) c.classList.remove("is-open");
+      });
+    };
+
+    const renderTrace = (data) => {
+      if (matchCountEl) matchCountEl.textContent = String(data.total_matched);
+      if (baseCountEl) baseCountEl.textContent = `${data.total_papers} rows`;
+      if (outputCountEl) outputCountEl.textContent = String(data.total_matched);
+
+      (data.steps || []).forEach((step, idx) => {
+        const conn = section.querySelector(`.tracer-connector[data-step-idx="${idx}"]`);
+        const node = section.querySelector(`.tracer-node[data-step-idx="${idx}"]`);
+        if (conn) conn.classList.toggle("is-active", Boolean(step.active));
+        if (node) {
+          node.classList.toggle("is-active", Boolean(step.active));
+          const tag = node.querySelector(".tracer-node-tag");
+          const val = node.querySelector(".tracer-node-value");
+          const cnt = node.querySelector(".tracer-node-count");
+          if (tag) tag.textContent = step.active ? "FILTERED" : "JOIN";
+          if (val) {
+            val.textContent = step.selected;
+            val.title = step.selected;
+          }
+          if (cnt) cnt.textContent = `${step.count_after} left`;
+        }
+      });
+
+      if (tbody) {
+        if (!data.rows || data.rows.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7" class="empty-cell">No papers match those filters. Try clearing one!</td></tr>';
+        } else {
+          tbody.innerHTML = data.rows
+            .map(
+              (r) => `<tr>
+                <td>${escapeHtml(r.paper_title)}</td>
+                <td>${escapeHtml(r.course_code)}</td>
+                <td>${escapeHtml(r.instructor_name)}</td>
+                <td>${escapeHtml(r.campus_name)}</td>
+                <td>${escapeHtml(r.batch_code)}</td>
+                <td>${escapeHtml(r.exam_label)}</td>
+                <td>${r.view_url ? `<a href="${escapeHtml(r.view_url)}" target="_blank" rel="noopener" class="btn-mini">View PDF</a>` : ""}</td>
+              </tr>`
+            )
+            .join("");
+        }
+      }
+    };
+
+    const runTrace = async () => {
+      const params = new URLSearchParams();
+      combos.forEach((combo) => {
+        const param = combo.dataset.param;
+        const input = combo.querySelector(".tracer-combo-input");
+        const id = input?.dataset.selectedId || "";
+        if (param && id) params.set(param, id);
+      });
+
+      section.classList.add("is-loading");
+      try {
+        const res = await fetch(`/api/query-trace?${params.toString()}`);
+        if (res.ok) renderTrace(await res.json());
+      } finally {
+        section.classList.remove("is-loading");
+      }
+    };
+
+    combos.forEach((combo) => {
+      const input = combo.querySelector(".tracer-combo-input");
+      const clearBtn = combo.querySelector(".tracer-combo-clear");
+      const menu = combo.querySelector(".tracer-combo-menu");
+      if (!input || !menu) return;
+
+      let options = [];
+      try {
+        options = JSON.parse(combo.dataset.options || "[]");
+      } catch {
+        options = [];
+      }
+
+      const syncClearBtn = () => {
+        const hasVal = Boolean(input.dataset.selectedId || input.value.trim());
+        clearBtn?.classList.toggle("is-visible", hasVal);
+      };
+
+      const renderMenu = (query = "") => {
+        const q = query.trim().toLowerCase();
+        const filtered = q
+          ? options.filter((o) => String(o.label).toLowerCase().includes(q))
+          : options;
+        const visible = filtered.slice(0, 60);
+        const selectedId = String(input.dataset.selectedId || "");
+
+        if (!visible.length) {
+          menu.innerHTML = '<div class="tracer-combo-empty">No matches</div>';
+          return;
+        }
+
+        menu.innerHTML = visible
+          .map(
+            (o) => `<button type="button" class="tracer-combo-opt ${String(o.id) === selectedId ? "is-selected" : ""}" data-id="${escapeHtml(o.id)}" data-label="${escapeHtml(o.label)}" role="option">${escapeHtml(o.label)}</button>`
+          )
+          .join("");
+      };
+
+      const selectOption = (id, label) => {
+        input.dataset.selectedId = id ? String(id) : "";
+        input.value = label || "";
+        combo.classList.remove("is-open");
+        syncClearBtn();
+        runTrace();
+      };
+
+      input.addEventListener("focus", () => {
+        closeAllMenus(combo);
+        renderMenu("");
+        combo.classList.add("is-open");
+      });
+
+      input.addEventListener("input", () => {
+        if (!combo.classList.contains("is-open")) combo.classList.add("is-open");
+        if (!input.value.trim() && input.dataset.selectedId) {
+          input.dataset.selectedId = "";
+          runTrace();
+        }
+        syncClearBtn();
+        renderMenu(input.value);
+      });
+
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          combo.classList.remove("is-open");
+          input.blur();
+        } else if (e.key === "Enter") {
+          const first = menu.querySelector(".tracer-combo-opt");
+          if (first) {
+            e.preventDefault();
+            selectOption(first.dataset.id, first.dataset.label);
+          }
+        }
+      });
+
+      menu.addEventListener("mousedown", (e) => {
+        const opt = e.target.closest(".tracer-combo-opt");
+        if (!opt) return;
+        e.preventDefault();
+        selectOption(opt.dataset.id, opt.dataset.label);
+      });
+
+      clearBtn?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        selectOption("", "");
+      });
+
+      syncClearBtn();
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".tracer-combo")) closeAllMenus();
+    });
+
+    resetBtn?.addEventListener("click", () => {
+      combos.forEach((combo) => {
+        const input = combo.querySelector(".tracer-combo-input");
+        const clearBtn = combo.querySelector(".tracer-combo-clear");
+        if (input) {
+          input.value = "";
+          input.dataset.selectedId = "";
+        }
+        clearBtn?.classList.remove("is-visible");
+      });
+      closeAllMenus();
+      runTrace();
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     initDropGuards();
     initDeleteConfirm();
@@ -695,6 +891,7 @@
     initNavScribbles();
     initCTAButtons();
     initContactModal();
+    initQueryTracer();
     initAboutReveal();
     initProjectsEndPills();
     initShowcaseSlider();

@@ -1,5 +1,5 @@
-from flask import Blueprint, render_template
-from app.data_store import get_table_counts
+from flask import Blueprint, jsonify, render_template, request
+from app.data_store import get_table_counts, get_tracer_options, trace_papers
 
 main_bp = Blueprint("main", __name__)
 
@@ -110,13 +110,41 @@ FAQ_ITEMS = [
 ]
 
 
+def _parse_int_arg(name: str):
+    raw = request.args.get(name, "").strip()
+    if not raw:
+        return None
+    try:
+        return int(raw)
+    except ValueError:
+        return None
+
+
+@main_bp.route("/api/query-trace")
+def api_query_trace():
+    return jsonify(
+        trace_papers(
+            instructor_id=_parse_int_arg("instructor_id"),
+            course_id=_parse_int_arg("course_id"),
+            campus_id=_parse_int_arg("campus_id"),
+            exam_type_id=_parse_int_arg("exam_type_id"),
+            batch_id=_parse_int_arg("batch_id"),
+        )
+    )
+
+
 @main_bp.route("/")
 def index():
     counts = get_table_counts()
+    tracer_options = get_tracer_options()
+    default_cid = tracer_options["default_course_id"] or None
+    initial_trace = trace_papers(course_id=default_cid)
     return render_template(
         "index.html",
         counts=counts,
         featured_modules=FEATURED_MODULES,
         testimonials=TESTIMONIAL_CARDS,
         faqs=FAQ_ITEMS,
+        tracer_options=tracer_options,
+        initial_trace=initial_trace,
     )

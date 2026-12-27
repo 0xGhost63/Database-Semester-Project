@@ -104,6 +104,129 @@
   </div>
 </section>
 
+<!-- SECTION 1.5: INTERACTIVE VISUAL QUERY TRACER (UI-only live JOIN flow!) -->
+<section class="section-tracer" id="queryTracer">
+  <div class="tracer-shell">
+    <div class="section-projects-header tracer-header">
+      <span class="section-eyebrow">LIVE QUERY FLOW</span>
+      <h2 class="section-heading">How Tables Connect</h2>
+      <div class="tracer-match-badge" id="tracerMatchBadge">
+        <span class="tracer-match-num" id="tracerMatchCount">{{ initial_trace.total_matched }}</span>
+        <span class="tracer-match-label">papers matched</span>
+      </div>
+    </div>
+
+    <!-- Searchable Combobox Filter Controls -->
+    <div class="tracer-controls" role="group" aria-label="Search and filter papers across joined tables">
+      {% set tracer_fields = [
+        ('trInstructor', 'instructor_id', 'Teacher', 'Search teacher...', tracer_options.instructors, ''),
+        ('trCourse', 'course_id', 'Subject / Course', 'Search subject...', tracer_options.courses, tracer_options.default_course_id),
+        ('trCampus', 'campus_id', 'Campus', 'Search campus...', tracer_options.campuses, ''),
+        ('trExamType', 'exam_type_id', 'Exam Type', 'Search exam...', tracer_options.exam_types, ''),
+        ('trBatch', 'batch_id', 'Batch', 'Search batch...', tracer_options.batches, ''),
+      ] %}
+      {% for field_id, param_name, label_text, placeholder_text, opts, default_val in tracer_fields %}
+        {% set ns = namespace(init_label='') %}
+        {% if default_val %}
+          {% for o in opts %}
+            {% if o.id == default_val %}{% set ns.init_label = o.label %}{% endif %}
+          {% endfor %}
+        {% endif %}
+        <div class="tracer-field">
+          <span class="tracer-field-label">{{ label_text }}</span>
+          <div class="tracer-combo" data-param="{{ param_name }}" data-options='{{ opts|tojson|forceescape }}'>
+            <input
+              type="text"
+              id="{{ field_id }}"
+              class="tracer-combo-input"
+              placeholder="{{ placeholder_text }}"
+              value="{{ ns.init_label }}"
+              data-selected-id="{{ default_val }}"
+              autocomplete="off"
+              aria-label="{{ label_text }}"
+            />
+            <button type="button" class="tracer-combo-clear {{ 'is-visible' if default_val else '' }}" aria-label="Clear {{ label_text }}" title="Clear">&times;</button>
+            <span class="tracer-combo-caret" aria-hidden="true">&#9662;</span>
+            <div class="tracer-combo-menu" role="listbox"></div>
+          </div>
+        </div>
+      {% endfor %}
+
+      <button type="button" class="btn-outline tracer-reset" id="trResetBtn">Reset</button>
+    </div>
+
+    <!-- Visual Connected Table Pipeline (blends seamlessly on warm cream canvas) -->
+    <div class="tracer-pipeline" id="tracerPipeline">
+      <div class="tracer-node is-source">
+        <span class="tracer-node-tag">BASE</span>
+        <div class="tracer-node-table">papers</div>
+        <div class="tracer-node-value" id="trBaseCount">{{ initial_trace.total_papers }} rows</div>
+      </div>
+
+      {% for step in initial_trace.steps %}
+        <div class="tracer-connector {{ 'is-active' if step.active else '' }}" data-step-idx="{{ loop.index0 }}" aria-hidden="true">
+          <span class="tracer-fk">{{ step.fk }}</span>
+          <span class="tracer-line"></span>
+        </div>
+        <div class="tracer-node {{ 'is-active' if step.active else '' }}" data-step-idx="{{ loop.index0 }}">
+          <span class="tracer-node-tag">{{ 'FILTERED' if step.active else 'JOIN' }}</span>
+          <div class="tracer-node-table">{{ step.table.replace('dbo.', '').replace('academic_', '') }}</div>
+          <div class="tracer-node-value" title="{{ step.selected }}">{{ step.selected }}</div>
+          <div class="tracer-node-count">{{ step.count_after }} left</div>
+        </div>
+      {% endfor %}
+
+      <div class="tracer-connector is-output" aria-hidden="true">
+        <span class="tracer-fk">OUTPUT</span>
+        <span class="tracer-line"></span>
+      </div>
+      <div class="tracer-node is-output">
+        <span class="tracer-node-tag">RESULT</span>
+        <div class="tracer-node-table">matched</div>
+        <div class="tracer-node-value" id="trOutputCount">{{ initial_trace.total_matched }}</div>
+      </div>
+    </div>
+
+    <!-- Live Output Rows -->
+    <div class="table-scroll tracer-results">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Paper</th>
+            <th>Course</th>
+            <th>Teacher</th>
+            <th>Campus</th>
+            <th>Batch</th>
+            <th>Exam</th>
+            <th>PDF</th>
+          </tr>
+        </thead>
+        <tbody id="trResultsBody">
+          {% for row in initial_trace.rows %}
+            <tr>
+              <td>{{ row.paper_title }}</td>
+              <td>{{ row.course_code }}</td>
+              <td>{{ row.instructor_name }}</td>
+              <td>{{ row.campus_name }}</td>
+              <td>{{ row.batch_code }}</td>
+              <td>{{ row.exam_label }}</td>
+              <td>
+                {% if row.view_url %}
+                  <a href="{{ row.view_url }}" target="_blank" rel="noopener" class="btn-mini">View PDF</a>
+                {% endif %}
+              </td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="7" class="empty-cell">No papers match those filters. Try clearing one!</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
 <!-- SECTION 2: PINNED ABOUT STATEMENT (Scrubbed Color Character Reveal + 3 Orange Pills) -->
 <section class="section-about" id="aboutSection">
   <div class="about-pinned">

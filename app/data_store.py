@@ -580,3 +580,168 @@ def fetch_views(view_meta: List[Tuple[str, str, str]]) -> List[Dict[str, Any]]:
             "row_count": len(rows),
         })
     return out
+
+
+# =============================================================================
+# Read-only Visual Query Tracer helpers (UI only — never modifies any table/SQL)
+# =============================================================================
+def get_tracer_options() -> Dict[str, Any]:
+    instructors = sorted(
+        _get_lookup_rows("instructors"),
+        key=lambda r: str(r.get("full_name", "")).lower(),
+    )
+    courses = sorted(
+        _get_lookup_rows("courses"),
+        key=lambda r: (str(r.get("course_title", "")).lower(), str(r.get("course_code", ""))),
+    )
+    campuses = sorted(
+        _get_lookup_rows("campuses"),
+        key=lambda r: str(r.get("campus_name", "")),
+    )
+    exam_types = sorted(
+        _get_lookup_rows("exam_types"),
+        key=lambda r: str(r.get("display_label", "")),
+    )
+    batches = sorted(
+        _get_lookup_rows("academic_batches"),
+        key=lambda r: (int(r.get("academic_year") or 0), int(r.get("term_order") or 0)),
+        reverse=True,
+    )
+
+    default_course_id = ""
+    for c in courses:
+        if "linear algebra" in str(c.get("course_title", "")).lower():
+            default_course_id = c["course_id"]
+            break
+
+    return {
+        "instructors": [{"id": r["instructor_id"], "label": r["full_name"]} for r in instructors if r.get("full_name")],
+        "courses": [{"id": r["course_id"], "label": f"{r['course_title']} ({r['course_code']})"} for r in courses if r.get("course_title")],
+        "campuses": [{"id": r["campus_id"], "label": r["campus_name"]} for r in campuses if r.get("campus_name")],
+        "exam_types": [{"id": r["exam_type_id"], "label": r["display_label"]} for r in exam_types if r.get("display_label")],
+        "batches": [{"id": r["batch_id"], "label": r["batch_code"]} for r in batches if r.get("batch_code")],
+        "default_course_id": default_course_id,
+    }
+
+
+def trace_papers(
+    instructor_id: Optional[int] = None,
+    course_id: Optional[int] = None,
+    campus_id: Optional[int] = None,
+    exam_type_id: Optional[int] = None,
+    batch_id: Optional[int] = None,
+) -> Dict[str, Any]:
+    papers = _get_lookup_rows("papers")
+    instructors = {r["instructor_id"]: r for r in _get_lookup_rows("instructors")}
+    courses = {r["course_id"]: r for r in _get_lookup_rows("courses")}
+    campuses = {r["campus_id"]: r for r in _get_lookup_rows("campuses")}
+    exam_types = {r["exam_type_id"]: r for r in _get_lookup_rows("exam_types")}
+    batches = {r["batch_id"]: r for r in _get_lookup_rows("academic_batches")}
+
+    total_papers = len(papers)
+
+    def apply_filter(rows: List[Dict[str, Any]], key: str, val: Optional[int]) -> List[Dict[str, Any]]:
+        if val is None:
+            return rows
+        return [r for r in rows if r.get(key) == val]
+
+    after_instructor = apply_filter(papers, "instructor_id", instructor_id)
+    after_course = apply_filter(after_instructor, "course_id", course_id)
+    after_campus = apply_filter(after_course, "campus_id", campus_id)
+    after_exam = apply_filter(after_campus, "exam_type_id", exam_type_id)
+    after_batch = apply_filter(after_exam, "batch_id", batch_id)
+
+    where_clauses = []
+    if instructor_id is not None and instructor_id in instructors:
+        val = str(instructors[instructor_id]["full_name"]).replace("'", "''")
+        where_clauses.append(f"i.full_name = N'{val}'")
+    if course_id is not None and course_id in courses:
+        val = str(courses[course_id]["course_code"]).replace("'", "''")
+        where_clauses.append(f"c.course_code = N'{val}'")
+    if campus_id is not None and campus_id in campuses:
+        val = str(campuses[campus_id]["campus_name"]).replace("'", "''")
+        where_clauses.append(f"cm.campus_name = N'{val}'")
+    if exam_type_id is not None and exam_type_id in exam_types:
+        val = str(exam_types[exam_type_id]["display_label"]).replace("'", "''")
+        where_clauses.append(f"e.display_label = N'{val}'")
+    if batch_id is not None and batch_id in batches:
+        val = str(batches[batch_id]["batch_code"]).replace("'", "''")
+        where_clauses.append(f"b.batch_code = N'{val}'")
+
+    sql_lines = [
+        "SELECT p.paper_id, p.paper_title, i.full_name, c.course_code, cm.campus_name, b.batch_code, e.display_label",
+        "FROM dbo.papers AS p",
+        "INNER JOIN dbo.instructors      AS i  ON p.instructor_id = i.instructor_id",
+        "INNER JOIN dbo.courses          AS c  ON p.course_id     = c.course_id",
+        "LEFT  JOIN dbo.campuses         AS cm ON p.campus_id     = cm.campus_id",
+        "INNER JOIN dbo.exam_types       AS e  ON p.exam_type_id  = e.exam_type_id",
+        "LEFT  JOIN dbo.academic_batches AS b  ON p.batch_id      = b.batch_id",
+    ]
+    if where_clauses:
+        sql_lines.append("WHERE " + "\n  AND ".join(where_clauses) + ";")
+    else:
+        sql_lines[-1] = sql_lines[-1] + ";"
+
+    result_rows = []
+    for p in after_batch[:8]:
+        ins = instructors.get(p.get("instructor_id"), {})
+        co = courses.get(p.get("course_id"), {})
+        cm = campuses.get(p.get("campus_id"), {})
+        et = exam_types.get(p.get("exam_type_id"), {})
+        bt = batches.get(p.get("batch_id"), {})
+        view_url, _ = _build_pdf_urls(p.get("paper_id"))
+        result_rows.append({
+            "paper_id": p.get("paper_id"),
+            "paper_title": p.get("paper_title"),
+            "instructor_name": ins.get("full_name") or "Unknown",
+            "course_code": co.get("course_code") or "",
+            "course_title": co.get("course_title") or "",
+            "campus_name": cm.get("campus_name") or "Unknown",
+            "batch_code": bt.get("batch_code") or "Unknown",
+            "exam_label": et.get("display_label") or "",
+            "view_url": view_url,
+        })
+
+    return {
+        "total_papers": total_papers,
+        "total_matched": len(after_batch),
+        "steps": [
+            {
+                "table": "dbo.instructors",
+                "fk": "instructor_id",
+                "active": instructor_id is not None,
+                "selected": instructors[instructor_id]["full_name"] if (instructor_id in instructors) else f"{len(instructors)} rows",
+                "count_after": len(after_instructor),
+            },
+            {
+                "table": "dbo.courses",
+                "fk": "course_id",
+                "active": course_id is not None,
+                "selected": courses[course_id]["course_code"] if (course_id in courses) else f"{len(courses)} rows",
+                "count_after": len(after_course),
+            },
+            {
+                "table": "dbo.campuses",
+                "fk": "campus_id",
+                "active": campus_id is not None,
+                "selected": campuses[campus_id]["campus_name"] if (campus_id in campuses) else f"{len(campuses)} rows",
+                "count_after": len(after_campus),
+            },
+            {
+                "table": "dbo.exam_types",
+                "fk": "exam_type_id",
+                "active": exam_type_id is not None,
+                "selected": exam_types[exam_type_id]["display_label"] if (exam_type_id in exam_types) else f"{len(exam_types)} rows",
+                "count_after": len(after_exam),
+            },
+            {
+                "table": "dbo.academic_batches",
+                "fk": "batch_id",
+                "active": batch_id is not None,
+                "selected": batches[batch_id]["batch_code"] if (batch_id in batches) else f"{len(batches)} rows",
+                "count_after": len(after_batch),
+            },
+        ],
+        "sql_preview": "\n".join(sql_lines),
+        "rows": result_rows,
+    }
