@@ -22,9 +22,7 @@ GO
 -- GO
 
 -- 3. Drop views (COMMENTED OUT)
--- DROP VIEW IF EXISTS dbo.vw_download_analytics;
 -- DROP VIEW IF EXISTS dbo.vw_instructor_workload;
--- DROP VIEW IF EXISTS dbo.vw_campus_department_summary;
 -- DROP VIEW IF EXISTS dbo.vw_paper_catalog;
 -- GO
 
