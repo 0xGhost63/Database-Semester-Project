@@ -14,11 +14,11 @@ FEATURED_MODULES = [
     },
     {
         "title": "VIEWS & INDEXES",
-        "subtitle": "4 Views · 5 Indexes · DCL Roles",
+        "subtitle": "2 Views · 2 Indexes · DCL Roles",
         "endpoint": "views.views_page",
         "color": "#1a54e4",
-        "badge": "04",
-        "note": "vw_paper_catalog, workload analytics, covering & filtered unique indexes.",
+        "badge": "02",
+        "note": "2 views, 2 indexes, and DCL roles.",
     },
     {
         "title": "DDL & DML LAB OPS",

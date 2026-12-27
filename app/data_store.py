@@ -518,122 +518,39 @@ def fetch_joins(join_meta: List[Tuple[str, str, str, str]]) -> List[Dict[str, An
 
 def _compute_cache_views() -> Dict[str, List[Dict[str, Any]]]:
     t = _load_cache()
-    campuses = {r["campus_id"]: r for r in t.get("campuses", [])}
-    depts = {r["dept_id"]: r for r in t.get("departments", [])}
     courses = {r["course_id"]: r for r in t.get("courses", [])}
     instructors = {r["instructor_id"]: r for r in t.get("instructors", [])}
-    batches = {r["batch_id"]: r for r in t.get("academic_batches", [])}
     exam_types = {r["exam_type_id"]: r for r in t.get("exam_types", [])}
     papers = t.get("papers", [])
-    logs = t.get("download_logs", [])
 
-    # 1. vw_paper_catalog
-    v_catalog = []
-    for p in sorted(papers, key=lambda x: x["paper_id"])[:25]:
-        co = courses[p["course_id"]]
-        d = depts[co["dept_id"]]
-        ins = instructors[p["instructor_id"]]
-        ca = campuses.get(p["campus_id"], {})
-        ab = batches.get(p["batch_id"], {})
-        et = exam_types[p["exam_type_id"]]
-        view_url, dl_url = _build_pdf_urls(p["paper_id"])
-        v_catalog.append({
+    # 1. vw_paper_catalog (5 readable columns matching sql/05_indexes_views_dcl.sql)
+    v_catalog = [
+        {
             "paper_id": p["paper_id"],
-            "course_code": co["course_code"],
-            "course_title": co["course_title"],
-            "dept_code": d["dept_code"],
-            "instructor_name": ins["full_name"],
-            "campus_code": ca.get("campus_code"),
-            "batch_code": ab.get("batch_code"),
-            "exam_label": et["display_label"],
-            "variant": p["variant"],
-            "availability_status": p["availability_status"],
-            "file_name": p.get("file_name"),
-            "view_url": view_url,
-            "download_url": dl_url,
-        })
+            "paper_title": p["paper_title"],
+            "course_title": courses[p["course_id"]]["course_title"],
+            "full_name": instructors[p["instructor_id"]]["full_name"],
+            "display_label": exam_types[p["exam_type_id"]]["display_label"],
+        }
+        for p in sorted(papers, key=lambda x: x["paper_id"])[:20]
+    ]
 
-    # 2. vw_campus_department_summary
-    cd_buckets: Dict[Tuple[Any, ...], Dict[str, set]] = defaultdict(lambda: {"c": set(), "p": set(), "i": set()})
-    seen_campus_ids = set()
-    for p in papers:
-        ca = campuses.get(p["campus_id"])
-        co = courses.get(p["course_id"])
-        d = depts.get(co["dept_id"]) if co else None
-        if not (ca and co and d):
-            continue
-        seen_campus_ids.add(ca["campus_id"])
-        key = (ca["campus_code"], ca["campus_name"], d["dept_code"], d["dept_name"])
-        cd_buckets[key]["c"].add(co["course_id"])
-        cd_buckets[key]["p"].add(p["paper_id"])
-        cd_buckets[key]["i"].add(p["instructor_id"])
-    for ca in campuses.values():
-        if ca["campus_id"] not in seen_campus_ids:
-            cd_buckets[(ca["campus_code"], ca["campus_name"], None, None)]
-    v_campus_dept = sorted(
-        [
-            {
-                "campus_code": k[0],
-                "campus_name": k[1],
-                "dept_code": k[2],
-                "dept_name": k[3],
-                "course_count": len(v["c"]),
-                "paper_count": len(v["p"]),
-                "instructor_count": len(v["i"]),
-            }
-            for k, v in cd_buckets.items()
-        ],
-        key=lambda x: (-x["paper_count"], x["campus_name"] or ""),
-    )[:25]
-
-    # 3. vw_instructor_workload
-    ins_papers: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
-    for p in papers:
-        ins_papers[p["instructor_id"]].append(p)
+    # 2. vw_instructor_workload (2 readable columns matching sql/05_indexes_views_dcl.sql)
+    paper_counts = Counter(p["instructor_id"] for p in papers)
     v_workload = sorted(
         [
             {
-                "instructor_id": ins["instructor_id"],
                 "full_name": ins["full_name"],
-                "designation": ins["designation"],
-                "campus_name": campuses.get(ins["primary_campus_id"], {}).get("campus_name"),
-                "dept_code": depts.get(ins["dept_id"], {}).get("dept_code"),
-                "supervisor_name": instructors.get(ins["supervisor_id"], {}).get("full_name"),
-                "paper_count": len(ins_papers[ins["instructor_id"]]),
-                "distinct_courses": len({x["course_id"] for x in ins_papers[ins["instructor_id"]]}),
+                "paper_count": paper_counts.get(ins["instructor_id"], 0),
             }
             for ins in instructors.values()
         ],
         key=lambda x: (-x["paper_count"], x["full_name"]),
-    )[:25]
-
-    # 4. vw_download_analytics
-    dl_buckets: Dict[Tuple[str, str, str], List[Dict[str, Any]]] = defaultdict(list)
-    for dl in logs:
-        dl_buckets[(dl["action_type"], dl["export_format"], dl["status"])].append(dl)
-    v_downloads = sorted(
-        [
-            {
-                "action_type": k[0],
-                "export_format": k[1],
-                "status": k[2],
-                "event_count": len(items),
-                "registered_users": len({x["user_id"] for x in items if x["user_id"] is not None}),
-                "guest_events": sum(1 for x in items if x["user_id"] is None),
-                "legacy_null_paper_events": sum(1 for x in items if x["paper_id"] is None),
-                "first_event_at": min(x["logged_at"] for x in items),
-                "last_event_at": max(x["logged_at"] for x in items),
-            }
-            for k, items in dl_buckets.items()
-        ],
-        key=lambda x: -x["event_count"],
-    )
+    )[:20]
 
     return {
         "vw_paper_catalog": v_catalog,
-        "vw_campus_department_summary": v_campus_dept,
         "vw_instructor_workload": v_workload,
-        "vw_download_analytics": v_downloads,
     }
 
 

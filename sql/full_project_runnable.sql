@@ -1,14 +1,4 @@
 -- =============================================================================
--- full_project_runnable.sql
--- Combined runnable T-SQL suite (scripts 01 -> 06) for CUI_ExamStash_DB
--- SAFETY: Contains ZERO executable DROP or TRUNCATE statements!
---         Dangerous statements live ONLY commented out in 07_drop_DO_NOT_EXECUTE.sql
--- =============================================================================
-
-
--- >>>>>>>>>>>>>>>>>>>> 01_create_database_and_tables.sql <<<<<<<<<<<<<<<<<<<<
-
--- =============================================================================
 -- 01_create_database_and_tables.sql
 -- Project: CUI ExamStash (COMSATS Past Papers Database)
 -- DBMS:    Microsoft SQL Server (T-SQL)
@@ -131,32 +121,6 @@ CREATE TABLE dbo.papers (
 );
 GO
 
--- Idempotent upgrade guards for existing dbo.papers tables (copies file data from legacy dbo.paper_files without dropping)
-IF COL_LENGTH(N'dbo.papers', N'file_name') IS NULL
-    ALTER TABLE dbo.papers ADD file_name NVARCHAR(260) NULL;
-IF COL_LENGTH(N'dbo.papers', N'view_url') IS NULL
-    ALTER TABLE dbo.papers ADD view_url NVARCHAR(300) NULL;
-IF COL_LENGTH(N'dbo.papers', N'download_url') IS NULL
-    ALTER TABLE dbo.papers ADD download_url NVARCHAR(300) NULL;
-GO
-
--- Copy file_name, view_url, and download_url from legacy dbo.paper_files into dbo.papers (safe, never drops).
-IF OBJECT_ID(N'dbo.paper_files', N'U') IS NOT NULL
-BEGIN
-    UPDATE p
-    SET
-        p.file_name    = COALESCE(p.file_name, pf.file_name),
-        p.view_url     = COALESCE(p.view_url, pf.view_url),
-        p.download_url = COALESCE(p.download_url, pf.download_url)
-    FROM dbo.papers AS p
-    INNER JOIN dbo.paper_files AS pf
-        ON pf.paper_id = p.paper_id
-    WHERE p.file_name IS NULL
-       OR p.view_url IS NULL
-       OR p.download_url IS NULL;
-END
-GO
-
 -- 8. dbo.users (8 columns, IDENTITY PK, FK -> campuses)
 IF OBJECT_ID(N'dbo.users', N'U') IS NULL
 CREATE TABLE dbo.users (
@@ -198,10 +162,6 @@ CREATE TABLE dbo.download_logs (
     logged_at     DATETIME2(0)      NOT NULL
 );
 GO
-
-
--- >>>>>>>>>>>>>>>>>>>> 02_seed_data.sql <<<<<<<<<<<<<<<<<<<<
-
 -- =============================================================================
 -- 02_seed_data.sql
 -- Auto-generated from COMSATS Past Papers Vault API for CUI_ExamStash_DB
@@ -3993,234 +3953,61 @@ UPDATE dbo.[instructors] SET [supervisor_id] = 3 WHERE [instructor_id] = 450;
 UPDATE dbo.[instructors] SET [supervisor_id] = 139 WHERE [instructor_id] = 451;
 UPDATE dbo.[instructors] SET [supervisor_id] = 5 WHERE [instructor_id] = 452;
 GO
-
-
--- >>>>>>>>>>>>>>>>>>>> 03_ddl_dml_operations.sql <<<<<<<<<<<<<<<<<<<<
-
 -- =============================================================================
 -- 03_ddl_dml_operations.sql
 -- Project: CUI ExamStash (COMSATS Past Papers Database)
 -- DBMS:    Microsoft SQL Server (T-SQL)
--- Covers:  DDL changes, UPDATE sync, demo CRUD, and analytical queries
+-- Covers:  ADD, ALTER, CHECK, UPDATE, INSERT/SELECT/UPDATE/DELETE, GROUP BY
 -- =============================================================================
 
 USE [CUI_ExamStash_DB];
 GO
 
--- -----------------------------------------------------------------------------
--- Part A: Add new columns, widen source_system, and add a CHECK constraint
--- -----------------------------------------------------------------------------
--- Add a download_count column to papers (defaults to 0) if it does not exist yet.
+-- ADD new columns (safe to re-run)
 IF COL_LENGTH(N'dbo.papers', N'download_count') IS NULL
-BEGIN
-    ALTER TABLE dbo.papers
-    ADD download_count INT NOT NULL
-        CONSTRAINT DF_papers_download_count DEFAULT 0;
-END
-GO
-
--- Add a last_accessed_at column to papers (empty until synced) if it does not exist yet.
+    ALTER TABLE dbo.papers ADD download_count INT NOT NULL CONSTRAINT DF_papers_download_count DEFAULT 0;
 IF COL_LENGTH(N'dbo.papers', N'last_accessed_at') IS NULL
-BEGIN
-    ALTER TABLE dbo.papers
-    ADD last_accessed_at DATETIME2(0) NULL;
-END
+    ALTER TABLE dbo.papers ADD last_accessed_at DATETIME2(0) NULL;
 GO
 
--- Increase the maximum length of source_system from 40 to 60 characters.
-ALTER TABLE dbo.papers
-ALTER COLUMN source_system NVARCHAR(60) NOT NULL;
+-- ALTER: make source_system longer
+ALTER TABLE dbo.papers ALTER COLUMN source_system NVARCHAR(60) NOT NULL;
 GO
 
--- Make sure download_count can never be negative (kept as a named CHECK constraint).
-IF NOT EXISTS (
-    SELECT 1
-    FROM sys.check_constraints
-    WHERE name = N'CK_papers_download_count'
-)
-BEGIN
-    ALTER TABLE dbo.papers
-    ADD CONSTRAINT CK_papers_download_count CHECK (download_count >= 0);
-END
+-- ADD a CHECK rule: count cannot be negative
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_papers_download_count')
+    ALTER TABLE dbo.papers ADD CONSTRAINT CK_papers_download_count CHECK (download_count >= 0);
 GO
 
--- -----------------------------------------------------------------------------
--- Part B: Sync download_count and last_accessed_at from download_logs
--- -----------------------------------------------------------------------------
--- Count total log events and latest timestamp per paper, then copy them onto dbo.papers.
--- Kept as a CTE + LEFT JOIN + COALESCE so papers with zero logs are reset to 0 / NULL.
-;WITH log_totals AS (
-    SELECT
-        paper_id,
-        COUNT(*) AS total_events,
-        MAX(logged_at) AS latest_event
-    FROM dbo.download_logs
-    WHERE paper_id IS NOT NULL
-    GROUP BY paper_id
-)
-UPDATE p
-SET
-    p.download_count = COALESCE(lt.total_events, 0),
-    p.last_accessed_at = lt.latest_event
-FROM dbo.papers AS p
-LEFT JOIN log_totals AS lt
-    ON lt.paper_id = p.paper_id;
+-- UPDATE: fill the new columns from download_logs
+UPDATE dbo.papers
+SET download_count   = (SELECT COUNT(*) FROM dbo.download_logs AS d WHERE d.paper_id = papers.paper_id),
+    last_accessed_at = (SELECT MAX(logged_at) FROM dbo.download_logs AS d WHERE d.paper_id = papers.paper_id);
 GO
 
--- -----------------------------------------------------------------------------
--- Part C: Demo INSERT, SELECT, UPDATE, and DELETE on a single test log row
--- -----------------------------------------------------------------------------
-DECLARE @demo_log_id INT;
+-- DML demo: INSERT -> SELECT -> UPDATE -> DELETE a single test row
+INSERT INTO dbo.download_logs (paper_id, user_id, action_type, export_format, status, client_ip, logged_at)
+VALUES (1, 1, N'VIEW', N'PDF', N'SUCCESS', N'198.51.100.250', SYSUTCDATETIME());
 
--- Insert one temporary download log row for testing.
-INSERT INTO dbo.download_logs (
-    paper_id,
-    user_id,
-    action_type,
-    export_format,
-    status,
-    client_ip,
-    logged_at
-)
-VALUES (
-    1,
-    1,
-    N'VIEW',
-    N'PDF',
-    N'SUCCESS',
-    N'198.51.100.250',
-    SYSUTCDATETIME()
-);
+SELECT * FROM dbo.download_logs WHERE client_ip = N'198.51.100.250';
 
--- Save the ID generated for the temporary row so we only touch that row.
-SET @demo_log_id = CAST(SCOPE_IDENTITY() AS INT);
+UPDATE dbo.download_logs SET action_type = N'DOWNLOAD' WHERE client_ip = N'198.51.100.250';
 
--- Show the temporary row right after inserting it.
-SELECT
-    log_id,
-    paper_id,
-    user_id,
-    action_type,
-    export_format,
-    status,
-    client_ip,
-    logged_at
-FROM dbo.download_logs
-WHERE log_id = @demo_log_id;
-
--- Change the temporary row's action type and export format.
-UPDATE dbo.download_logs
-SET
-    action_type = N'DOWNLOAD',
-    export_format = N'ZIP'
-WHERE log_id = @demo_log_id;
-
--- Show the temporary row again to confirm the update worked.
-SELECT
-    log_id,
-    action_type,
-    export_format,
-    status
-FROM dbo.download_logs
-WHERE log_id = @demo_log_id;
-
--- Remove the temporary row so the seeded data stays unchanged.
-DELETE FROM dbo.download_logs
-WHERE log_id = @demo_log_id
-    AND client_ip = N'198.51.100.250';
+DELETE FROM dbo.download_logs WHERE client_ip = N'198.51.100.250';
 GO
 
--- -----------------------------------------------------------------------------
--- Part D: Analytical queries
--- -----------------------------------------------------------------------------
--- D1. Count papers per campus and label each campus by archive size (CASE + HAVING kept as required features).
--- HAVING COUNT(p.paper_id) >= 0 keeps every campus, including campuses with 0 papers.
-SELECT
-    c.campus_name,
-    COUNT(p.paper_id) AS paper_count,
-    CASE
-        WHEN COUNT(p.paper_id) = 0 THEN N'No Papers Yet'
-        WHEN COUNT(p.paper_id) < 50 THEN N'Small Archive'
-        WHEN COUNT(p.paper_id) < 300 THEN N'Medium Archive'
-        ELSE N'Large Archive'
-    END AS archive_tier
+-- Simple GROUP BY + ORDER BY summary
+SELECT c.campus_name, COUNT(p.paper_id) AS paper_count
 FROM dbo.campuses AS c
-LEFT JOIN dbo.papers AS p
-    ON p.campus_id = c.campus_id
+LEFT JOIN dbo.papers AS p ON p.campus_id = c.campus_id
 GROUP BY c.campus_name
-HAVING COUNT(p.paper_id) >= 0
-ORDER BY
-    paper_count DESC,
-    c.campus_name ASC;
+ORDER BY paper_count DESC;
 GO
 
--- D2. Find the top 3 courses per department ranked by paper count (CTE + DENSE_RANK window function kept).
-;WITH course_counts AS (
-    SELECT
-        d.dept_code,
-        c.course_code,
-        c.course_title,
-        COUNT(p.paper_id) AS paper_count,
-        DENSE_RANK() OVER (
-            PARTITION BY d.dept_code
-            ORDER BY COUNT(p.paper_id) DESC
-        ) AS dept_rank
-    FROM dbo.departments AS d
-    INNER JOIN dbo.courses AS c
-        ON c.dept_id = d.dept_id
-    LEFT JOIN dbo.papers AS p
-        ON p.course_id = c.course_id
-    GROUP BY
-        d.dept_code,
-        c.course_code,
-        c.course_title
-)
-SELECT TOP (30)
-    dept_code,
-    course_code,
-    course_title,
-    paper_count,
-    dept_rank
-FROM course_counts
-WHERE dept_rank <= 3
-    AND paper_count > 0
-ORDER BY
-    dept_code,
-    dept_rank,
-    course_code;
-GO
-
--- -----------------------------------------------------------------------------
--- Part E: Preview top papers by download count
--- -----------------------------------------------------------------------------
--- Show the 15 most-downloaded papers (ties broken by paper_id).
-SELECT TOP (15)
-    paper_id,
-    paper_title,
-    variant,
-    availability_status,
-    download_count,
-    last_accessed_at
-FROM dbo.papers
-ORDER BY
-    download_count DESC,
-    paper_id ASC;
-GO
-
--- -----------------------------------------------------------------------------
--- Part F: Commented-out DROP examples (never run these)
--- See sql/07_drop_DO_NOT_EXECUTE.sql for isolated commented examples.
--- -----------------------------------------------------------------------------
+-- Commented-out DROP examples (never executed here — see 07_drop_DO_NOT_EXECUTE.sql)
 -- ALTER TABLE dbo.papers DROP CONSTRAINT CK_papers_download_count;
--- ALTER TABLE dbo.papers DROP CONSTRAINT DF_papers_download_count;
 -- ALTER TABLE dbo.papers DROP COLUMN download_count;
--- ALTER TABLE dbo.papers DROP COLUMN last_accessed_at;
 -- DROP TABLE dbo.download_logs;
--- DROP DATABASE [CUI_ExamStash_DB];
-
-
--- >>>>>>>>>>>>>>>>>>>> 04_joins.sql <<<<<<<<<<<<<<<<<<<<
-
 -- =============================================================================
 -- 04_joins.sql
 -- Project: CUI ExamStash (COMSATS Past Papers Database)
@@ -4284,327 +4071,65 @@ FROM users AS u
 FULL OUTER JOIN download_logs AS dl
     ON u.user_id = dl.user_id;
 GO
-
-
--- >>>>>>>>>>>>>>>>>>>> 05_indexes_views_dcl.sql <<<<<<<<<<<<<<<<<<<<
-
 -- =============================================================================
 -- 05_indexes_views_dcl.sql
 -- Project: CUI ExamStash (COMSATS Past Papers Database)
 -- DBMS:    Microsoft SQL Server (T-SQL)
--- Covers:  Indexes (5), Views (4), and Roles / Permissions (DCL)
+-- Covers:  Indexes (2), Views (2), and DCL (login, user, role, GRANT/REVOKE/DENY)
 -- =============================================================================
 
 USE [CUI_ExamStash_DB];
 GO
 
--- -----------------------------------------------------------------------------
--- Part A: Indexes
--- -----------------------------------------------------------------------------
--- Speed up filtering papers by course, batch, and campus while covering common columns.
-IF NOT EXISTS (
-    SELECT 1
-    FROM sys.indexes
-    WHERE name = N'IX_papers_course_batch_campus'
-        AND object_id = OBJECT_ID(N'dbo.papers')
-)
-CREATE NONCLUSTERED INDEX IX_papers_course_batch_campus
-ON dbo.papers (course_id, batch_id, campus_id)
-INCLUDE (paper_title, variant, availability_status, uploaded_at);
+-- Indexes: faster searching (safe to re-run)
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_papers_course' AND object_id = OBJECT_ID(N'dbo.papers'))
+    CREATE INDEX IX_papers_course ON dbo.papers (course_id);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_download_logs_user' AND object_id = OBJECT_ID(N'dbo.download_logs'))
+    CREATE INDEX IX_download_logs_user ON dbo.download_logs (user_id);
 GO
 
--- Speed up looking up papers by instructor and exam type.
-IF NOT EXISTS (
-    SELECT 1
-    FROM sys.indexes
-    WHERE name = N'IX_papers_instructor_exam'
-        AND object_id = OBJECT_ID(N'dbo.papers')
-)
-CREATE NONCLUSTERED INDEX IX_papers_instructor_exam
-ON dbo.papers (instructor_id, exam_type_id);
-GO
-
--- Speed up finding bookmarks for a paper ordered or filtered by priority.
-IF NOT EXISTS (
-    SELECT 1
-    FROM sys.indexes
-    WHERE name = N'IX_bookmarks_paper_priority'
-        AND object_id = OBJECT_ID(N'dbo.bookmarks')
-)
-CREATE NONCLUSTERED INDEX IX_bookmarks_paper_priority
-ON dbo.bookmarks (paper_id, priority)
-INCLUDE (user_id, created_at);
-GO
-
--- Speed up fetching a user's most recent download logs first.
-IF NOT EXISTS (
-    SELECT 1
-    FROM sys.indexes
-    WHERE name = N'IX_download_logs_user_time'
-        AND object_id = OBJECT_ID(N'dbo.download_logs')
-)
-CREATE NONCLUSTERED INDEX IX_download_logs_user_time
-ON dbo.download_logs (user_id, logged_at DESC);
-GO
-
--- Keep instructor emails unique whenever an email is provided (filtered index ignores NULLs).
-IF NOT EXISTS (
-    SELECT 1
-    FROM sys.indexes
-    WHERE name = N'UX_instructors_email_notnull'
-        AND object_id = OBJECT_ID(N'dbo.instructors')
-)
-CREATE UNIQUE NONCLUSTERED INDEX UX_instructors_email_notnull
-ON dbo.instructors (email)
-WHERE email IS NOT NULL;
-GO
-
--- -----------------------------------------------------------------------------
--- Part B: Views
--- -----------------------------------------------------------------------------
--- Combine each paper with its course, department, instructor, campus, batch, exam type, and file links.
--- Uses CREATE OR ALTER VIEW so this script can be re-run safely without dropping the view first.
-CREATE OR ALTER VIEW dbo.vw_paper_catalog
-AS
-SELECT
-    p.paper_id,
-    c.course_code,
-    c.course_title,
-    c.acronym,
-    d.dept_code,
-    d.dept_name,
-    i.full_name AS instructor_name,
-    cm.campus_code,
-    cm.campus_name,
-    b.batch_code,
-    b.academic_year,
-    et.exam_type,
-    et.exam_category,
-    et.display_label AS exam_label,
-    p.variant,
-    p.paper_title,
-    p.availability_status,
-    p.uploaded_at,
-    p.file_name,
-    p.view_url,
-    p.download_url
+-- View 1: papers with readable names
+CREATE OR ALTER VIEW dbo.vw_paper_catalog AS
+SELECT p.paper_id, p.paper_title, c.course_title, i.full_name, e.display_label
 FROM dbo.papers AS p
-INNER JOIN dbo.courses AS c
-    ON c.course_id = p.course_id
-INNER JOIN dbo.departments AS d
-    ON d.dept_id = c.dept_id
-INNER JOIN dbo.instructors AS i
-    ON i.instructor_id = p.instructor_id
-LEFT JOIN dbo.campuses AS cm
-    ON cm.campus_id = p.campus_id
-LEFT JOIN dbo.academic_batches AS b
-    ON b.batch_id = p.batch_id
-INNER JOIN dbo.exam_types AS et
-    ON et.exam_type_id = p.exam_type_id;
+INNER JOIN dbo.courses AS c ON p.course_id = c.course_id
+INNER JOIN dbo.instructors AS i ON p.instructor_id = i.instructor_id
+INNER JOIN dbo.exam_types AS e ON p.exam_type_id = e.exam_type_id;
 GO
 
--- Summarize distinct courses, papers, and instructors for each campus and department.
-CREATE OR ALTER VIEW dbo.vw_campus_department_summary
-AS
-SELECT
-    cm.campus_code,
-    cm.campus_name,
-    d.dept_code,
-    d.dept_name,
-    COUNT(DISTINCT c.course_id) AS course_count,
-    COUNT(DISTINCT p.paper_id) AS paper_count,
-    COUNT(DISTINCT p.instructor_id) AS instructor_count
-FROM dbo.campuses AS cm
-LEFT JOIN dbo.papers AS p
-    ON p.campus_id = cm.campus_id
-LEFT JOIN dbo.courses AS c
-    ON c.course_id = p.course_id
-LEFT JOIN dbo.departments AS d
-    ON d.dept_id = c.dept_id
-GROUP BY
-    cm.campus_code,
-    cm.campus_name,
-    d.dept_code,
-    d.dept_name;
-GO
-
--- Show each instructor's campus, department, supervisor, total papers, and distinct courses taught.
-CREATE OR ALTER VIEW dbo.vw_instructor_workload
-AS
-SELECT
-    i.instructor_id,
-    i.full_name,
-    i.designation,
-    cm.campus_name,
-    d.dept_code,
-    sup.full_name AS supervisor_name,
-    COUNT(p.paper_id) AS paper_count,
-    COUNT(DISTINCT p.course_id) AS distinct_courses
+-- View 2: number of papers per instructor
+CREATE OR ALTER VIEW dbo.vw_instructor_workload AS
+SELECT i.full_name, COUNT(p.paper_id) AS paper_count
 FROM dbo.instructors AS i
-LEFT JOIN dbo.campuses AS cm
-    ON cm.campus_id = i.primary_campus_id
-LEFT JOIN dbo.departments AS d
-    ON d.dept_id = i.dept_id
-LEFT JOIN dbo.instructors AS sup
-    ON sup.instructor_id = i.supervisor_id
-LEFT JOIN dbo.papers AS p
-    ON p.instructor_id = i.instructor_id
-GROUP BY
-    i.instructor_id,
-    i.full_name,
-    i.designation,
-    cm.campus_name,
-    d.dept_code,
-    sup.full_name;
+LEFT JOIN dbo.papers AS p ON i.instructor_id = p.instructor_id
+GROUP BY i.full_name;
 GO
 
--- Summarize download logs by action type, file format, and status (counting guests and missing paper IDs).
-CREATE OR ALTER VIEW dbo.vw_download_analytics
-AS
-SELECT
-    dl.action_type,
-    dl.export_format,
-    dl.status,
-    COUNT(*) AS event_count,
-    COUNT(DISTINCT dl.user_id) AS registered_users,
-    SUM(CASE WHEN dl.user_id IS NULL THEN 1 ELSE 0 END) AS guest_events,
-    SUM(CASE WHEN dl.paper_id IS NULL THEN 1 ELSE 0 END) AS legacy_null_paper_events,
-    MIN(dl.logged_at) AS first_event_at,
-    MAX(dl.logged_at) AS last_event_at
-FROM dbo.download_logs AS dl
-GROUP BY
-    dl.action_type,
-    dl.export_format,
-    dl.status;
-GO
-
--- Preview all 4 views
 -- name: vw_paper_catalog
--- Preview the first 20 papers from the full catalog view.
-SELECT TOP (20) *
-FROM dbo.vw_paper_catalog
-ORDER BY paper_id ASC;
-GO
-
--- name: vw_campus_department_summary
--- Preview the top 20 campus/department rows ordered by paper count.
-SELECT TOP (20) *
-FROM dbo.vw_campus_department_summary
-ORDER BY
-    paper_count DESC,
-    campus_name ASC;
+SELECT TOP (20) * FROM dbo.vw_paper_catalog ORDER BY paper_id ASC;
 GO
 
 -- name: vw_instructor_workload
--- Preview the top 20 instructors ordered by paper count.
-SELECT TOP (20) *
-FROM dbo.vw_instructor_workload
-ORDER BY
-    paper_count DESC,
-    full_name ASC;
+SELECT TOP (20) * FROM dbo.vw_instructor_workload ORDER BY paper_count DESC, full_name ASC;
 GO
 
--- name: vw_download_analytics
--- Preview the top 20 download summary groups ordered by event count.
-SELECT TOP (20) *
-FROM dbo.vw_download_analytics
-ORDER BY event_count DESC;
+-- DCL: login, user, role, GRANT, REVOKE, and DENY (safe to re-run)
+IF SUSER_ID(N'exam_login') IS NULL
+    CREATE LOGIN exam_login WITH PASSWORD = N'Exam@Pass2026';
+GO
+IF DATABASE_PRINCIPAL_ID(N'exam_user') IS NULL
+    CREATE USER exam_user FOR LOGIN exam_login;
+IF DATABASE_PRINCIPAL_ID(N'exam_role') IS NULL
+    CREATE ROLE exam_role;
+ALTER ROLE exam_role ADD MEMBER exam_user;
 GO
 
--- -----------------------------------------------------------------------------
--- Part C: Logins, users, roles, and permissions (DCL)
--- -----------------------------------------------------------------------------
--- Create the read-only server login if it does not exist yet (requires sysadmin or securityadmin).
-IF SUSER_ID(N'vault_app_reader') IS NULL
-BEGIN
-    CREATE LOGIN [vault_app_reader] WITH PASSWORD = N'Vault!ReadOnly2026#';
-END
+GRANT SELECT ON dbo.vw_paper_catalog TO exam_role;
+GRANT SELECT ON dbo.vw_instructor_workload TO exam_role;
+GRANT SELECT, UPDATE ON dbo.papers TO exam_role;
+REVOKE UPDATE ON dbo.papers FROM exam_role;
+DENY DELETE ON dbo.papers TO exam_role;
 GO
-
--- Create the analyst server login if it does not exist yet (requires sysadmin or securityadmin).
-IF SUSER_ID(N'vault_app_analyst') IS NULL
-BEGIN
-    CREATE LOGIN [vault_app_analyst] WITH PASSWORD = N'Vault!Analyst2026#';
-END
-GO
-
--- Create the database role for read-only users.
-IF DATABASE_PRINCIPAL_ID(N'vault_reader') IS NULL
-    CREATE ROLE [vault_reader];
-GO
-
--- Create the database role for analysts.
-IF DATABASE_PRINCIPAL_ID(N'vault_analyst') IS NULL
-    CREATE ROLE [vault_analyst];
-GO
-
--- Map the read-only login to a database user.
-IF DATABASE_PRINCIPAL_ID(N'vault_user_reader') IS NULL
-    CREATE USER [vault_user_reader] FOR LOGIN [vault_app_reader];
-GO
-
--- Map the analyst login to a database user.
-IF DATABASE_PRINCIPAL_ID(N'vault_user_analyst') IS NULL
-    CREATE USER [vault_user_analyst] FOR LOGIN [vault_app_analyst];
-GO
-
--- Add each database user to its matching role.
-ALTER ROLE [vault_reader] ADD MEMBER [vault_user_reader];
-ALTER ROLE [vault_analyst] ADD MEMBER [vault_user_analyst];
-GO
-
--- Grant read-only SELECT access to public views and tables.
-GRANT SELECT ON dbo.vw_paper_catalog TO [vault_reader];
-GRANT SELECT ON dbo.vw_campus_department_summary TO [vault_reader];
-GRANT SELECT ON dbo.campuses TO [vault_reader];
-GRANT SELECT ON dbo.courses TO [vault_reader];
-GRANT SELECT ON dbo.papers TO [vault_reader];
-GRANT SELECT ON dbo.bookmarks TO [vault_reader];
-
--- Grant analysts SELECT on all 4 views, INSERT on download_logs, and bookmark management.
-GRANT SELECT ON dbo.vw_paper_catalog TO [vault_analyst];
-GRANT SELECT ON dbo.vw_campus_department_summary TO [vault_analyst];
-GRANT SELECT ON dbo.vw_instructor_workload TO [vault_analyst];
-GRANT SELECT ON dbo.vw_download_analytics TO [vault_analyst];
-GRANT INSERT ON dbo.download_logs TO [vault_analyst];
-GRANT SELECT, INSERT, UPDATE ON dbo.bookmarks TO [vault_analyst];
-
--- Demonstrate REVOKE by granting and then removing UPDATE permission on dbo.papers.
-GRANT UPDATE ON dbo.papers TO [vault_analyst];
-REVOKE UPDATE ON dbo.papers FROM [vault_analyst];
-
--- Demonstrate DENY by explicitly blocking DELETE actions and SELECT on dbo.users.
-DENY DELETE ON dbo.papers TO [vault_reader];
-DENY DELETE ON dbo.bookmarks TO [vault_reader];
-DENY DELETE ON dbo.download_logs TO [vault_reader];
-DENY SELECT ON dbo.users TO [vault_reader];
-GO
-
--- List every permission assigned to our custom vault roles and users.
-SELECT
-    pr.name AS principal_name,
-    pr.type_desc AS principal_type,
-    pm.state_desc AS permission_state,
-    pm.permission_name,
-    OBJECT_NAME(pm.major_id) AS object_name
-FROM sys.database_permissions AS pm
-INNER JOIN sys.database_principals AS pr
-    ON pr.principal_id = pm.grantee_principal_id
-WHERE pr.name IN (
-    N'vault_reader',
-    N'vault_analyst',
-    N'vault_user_reader',
-    N'vault_user_analyst'
-)
-ORDER BY
-    pr.name,
-    pm.state_desc,
-    object_name;
-GO
-
-
--- >>>>>>>>>>>>>>>>>>>> 06_verify_counts.sql <<<<<<<<<<<<<<<<<<<<
-
 -- =============================================================================
 -- 06_verify_counts.sql
 -- Project: CUI ExamStash (COMSATS Past Papers Database)

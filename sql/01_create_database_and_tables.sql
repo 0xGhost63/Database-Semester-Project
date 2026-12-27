@@ -121,32 +121,6 @@ CREATE TABLE dbo.papers (
 );
 GO
 
--- Idempotent upgrade guards for existing dbo.papers tables (copies file data from legacy dbo.paper_files without dropping)
-IF COL_LENGTH(N'dbo.papers', N'file_name') IS NULL
-    ALTER TABLE dbo.papers ADD file_name NVARCHAR(260) NULL;
-IF COL_LENGTH(N'dbo.papers', N'view_url') IS NULL
-    ALTER TABLE dbo.papers ADD view_url NVARCHAR(300) NULL;
-IF COL_LENGTH(N'dbo.papers', N'download_url') IS NULL
-    ALTER TABLE dbo.papers ADD download_url NVARCHAR(300) NULL;
-GO
-
--- Copy file_name, view_url, and download_url from legacy dbo.paper_files into dbo.papers (safe, never drops).
-IF OBJECT_ID(N'dbo.paper_files', N'U') IS NOT NULL
-BEGIN
-    UPDATE p
-    SET
-        p.file_name    = COALESCE(p.file_name, pf.file_name),
-        p.view_url     = COALESCE(p.view_url, pf.view_url),
-        p.download_url = COALESCE(p.download_url, pf.download_url)
-    FROM dbo.papers AS p
-    INNER JOIN dbo.paper_files AS pf
-        ON pf.paper_id = p.paper_id
-    WHERE p.file_name IS NULL
-       OR p.view_url IS NULL
-       OR p.download_url IS NULL;
-END
-GO
-
 -- 8. dbo.users (8 columns, IDENTITY PK, FK -> campuses)
 IF OBJECT_ID(N'dbo.users', N'U') IS NULL
 CREATE TABLE dbo.users (
